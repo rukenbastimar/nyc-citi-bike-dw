@@ -221,7 +221,6 @@ SELECT
   usertype,
   birth_year,
   gender,
-  customer_plan,
 
   -- duration validation
   -- calculated duration is used for validation only.
