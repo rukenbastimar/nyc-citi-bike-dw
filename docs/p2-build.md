@@ -67,7 +67,7 @@ Creation date: Nov 15, 2026, 10:21:33 PM UTC-6
 
 # 2. Build Curated at the intended grain
 
-My curation rules will primarily focus on supporting my analytical question: **How does trip volume vary across dates and times?** With this in mind, the curation process needs to accomplish three key objectives:
+My curation rules will primarily focus on supporting my main analytical questions: **How does trip volume vary across dates and times?** and **How do average trip duration differ by membership type, time of day and weekday versus weekend usage?**. With this in mind, the curation process needs to accomplish three key objectives:
 
 1. **Ensure each trip is counted once** to avoid inflating trip volumes.
 2. **Ensure trips are assigned to the correct date and time** for accurate temporal analysis.
@@ -97,9 +97,11 @@ Given the small number of affected records relative to the overall dataset, I co
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
 
-### 2. Validating timestamps
+### 2. Validating timestamps and trip durations
 
 Next, I investigated the timestamp columns to ensure that trips have plausible durations and to identify any chronological inconsistencies.
+
+#### Timestamp completeness and chronology**
 
 My initial profiling of the **53,108,721 Raw records** revealed:
 
@@ -110,7 +112,13 @@ My initial profiling of the **53,108,721 Raw records** revealed:
 | `stoptime` equal to `starttime` | 0 |
 | `stoptime` later than `starttime` | 53,108,602 |
 
-I also compared the reported `tripduration` against the elapsed time calculated from `starttime` and `stoptime`.
+Both timestamp columns are already stored as `DATETIME` in BigQuery. Even though some records contain fractional seconds and others are recorded to the nearest second, the existing data type accommodates this variation. Therefore, no additional timestamp formatting or type conversion is necessary.
+
+The presence of 119 records where `stoptime` precedes `starttime` prompted me to further investigate the relationship between the recorded timestamps and the reported trip duration.
+
+#### Comparison of reported and calculated trip durations
+
+I compared the reported `tripduration` against the elapsed time calculated from `starttime` and `stoptime`.
 
 | Validation Result | Record Count |
 |---|---:|
@@ -119,9 +127,21 @@ I also compared the reported `tripduration` against the elapsed time calculated 
 | Difference greater than 60 seconds | 799 |
 | Largest observed discrepancy | 3,652 seconds (~61 minutes) |
 
-Most records had relatively small discrepancies. However, further profiling revealed that many of the larger discrepancies clustered around March and November, which made me realize that daylight saving time transitions may explain some of these inconsistencies.
+Most records had relatively small discrepancies, with approximately 97 percent of records having a difference of no more than one second.
 
-For example, the recorded start and stop times reflect local New York time, while the reported trip duration represent actual elapsed time. This could also explain some of the 119 records where `stoptime` appears earlier than `starttime`. However, without further verification, I cannot conclusively attribute these discrepancies to daylight saving time.
+However, many of the larger discrepancies clustered around March and November, which made me realize that daylight saving time transitions may explain some of these inconsistencies. 
+
+The schema desciption of `starttime` and `stoptime` notes that the recorded start and stop times reflect local New York time, while the reported `tripduration` represents actual elapsed time. Since both timestamps are stored as `DATETIME` (which does not contain time zone information), calculating elapsed time directly from these fields does not account for daylight saving time transitions. 
+
+This could also explain some of the 119 records where `stoptime` appears earlier than `starttime`. However, without further verification, I cannot conclusively attribute all these discrepancies to daylight saving time. 
+
+The results above show only 799 records (which comprise about .0015% of the Raw dataset) had duration discrepancies greater than a minute. Since this discrepancy does not establish which value is correct, I will not consider this sufficient evidence to exclude or modify these records.
+
+Given these findings, I will retain the original `tripduration` as the basis for duration-related analysis rather than replacing it with a calculated duration.
+
+Now that the duration field for analysis is established, I then investigated the distribution of the reported trip durations to determine what additional rules might be needed.
+
+#### Reported trip duration distribution
 
 Additional profiling revealed:
 
@@ -138,26 +158,51 @@ Additional profiling revealed:
 
 While the maximum duration of approximately 226 days is unusual, an exceptionally long recorded trip does not necessarily indicate that the trip never occurred. It could reflect a bicycle that was not properly returned or another operational issue.
 
-The minimum duration of 60 seconds is also consistent with Citi Bike's documented practice of excluding trips shorter than 60 seconds.
+Given that 99 percent of recorded trips have a duration of approximately an hour or less, trips exceeding 24 hours represent an extreme departure from typical usage. These records could disproportionately influence duration-based measures, particularly the average trip duration.
 
-Since my primary analytical question focuses on **trip volume by date and time**, rather than trip duration, I decided to retain records with duration or chronological inconsistencies instead of automatically excluding them.
+The minimum duration of 60 seconds, on the other hand, is consistent with Citi Bike's documented practice of excluding trips shorter than 60 seconds. Additionally, no nonpositive durations were identified. Therefore, I will not introduce an additional minimum duration threshold for the current dataset.
+
+#### Considerations and final curation decisions
+
+Based on these investigations, I determined that timestamp and duration inconsistencies do not necessarily invalidate the occurrence of a trip. Furthermore, the suitability of a record depends on the analytical question it is intended to support.
+
+While my primary analytical question focuses on **trip volume by date and time**, another important question (Question 3) focuses on **trip duration**. Therefore, I will apply measure-specific eligibility criteria rather than universally excluding records with potential data-quality issues.
+
+- **Trip volume analysis:** All distinct trips will be retained, including those with unusually long durations, duration discrepancies, or chronological inconsistencies. These issues do not necessarily invalidate the occurrence of a trip or its recorded start date and time.
+- **Trip duration analysis:** The original reported `tripduration` will be used rather than a duration calculated from the timestamps. Trips exceeding 24 hours will be excluded from duration-based calculations to prevent extreme values from disproportionately influencing the results.
+
+The 24-hour threshold is an analytical decision informed by the observed duration distribution rather than definitive evidence that these records are invalid.
 
 I will implement three data-quality flags in Curated:
 
-- `duration_review_flag`: Reported and calculated durations differ by more than 60 seconds.
-- `chronology_review_flag`: `stoptime` is earlier than `starttime`.
-- `long_duration_review_flag`: Reported `tripduration` exceeds 24 hours.
+| Flag | Condition | Treatment |
+|---|---|---|
+| `duration_review_flag` | Absolute difference between reported and calculated durations exceeds 60 seconds. | Retain for analysis; flag for potential review. |
+| `chronology_review_flag` | `stoptime` is earlier than `starttime`. | Retain for analysis; flag for potential review. |
+| `long_duration_review_flag` | Reported `tripduration` exceeds 86,400 seconds (24 hours). | Retain for volume analysis; exclude from duration-based measures in Serving. |
 
-These thresholds are intended to identify records for further review, not to establish that they are invalid. This approach preserves trip counts while making potentially problematic observations identifiable for future investigation.
+These flags identify potentially problematic observations without automatically classifying them as invalid. They will be preserved in Curated and carried into Serving to support transparent and measure-specific analytical decisions.
+
+No records will be removed from Curated solely on the basis of these three flags. This approach preserves the intended trip-level grain, minimizes unnecessary exclusions and allows different analytical questions to use appropriate subsets of the same trip population.
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
 
 ## Curated objects
 
-1. seis-732-508001.curated_trips_intermediate
-2. seis-732-508001.curated_citibike_trips
+I will implement the dimensional model in the Curated layer.
 
-**Note:** This is a modification from my P1 plan, where I originally intended to create the fact and dimension tables in Curated. I have decided to build the dimensional model in Serving.
+| Object | Type | Grain | Purpose |
+|---|---|---|---|
+| `curated_citibike_trips` | Table | One distinct trip | Preserves deduplicated trip records, original source attributes and data-quality flags. |
+| `fact_trip` | View | One distinct trip | Contains trip-level measures, dimension keys, and data-quality flags. |
+| `dim_date` | Table | One calendar date | Supports analysis by year, quarter, month, season, and day of the week. |
+| `dim_time` | Table | One hour of the day | Supports analysis of hourly ridership patterns and peak usage periods. |
+
+All objects will be created within the `seis-732-508001.curated` dataset.
+
+The Curated layer will preserve all distinct trip observations and their associated data-quality flags.
+
+The Serving layer will apply measure-specific eligibility rules and provide audience-facing analytical outputs. In particular, trips exceeding 24 hours will remain available for trip-volume analysis but will be excluded from duration-based calculations.
 
 ## Curated row grain
 
@@ -165,20 +210,24 @@ One curated row represents one distinct Citibike trip observation, identified by
 
 ## Curation rules
 
-I created the rules below based on my p2 profiling and subsequent investigations. They are intended to support my primary analytical question: **How does Citi Bike trip volume vary across dates and times?**
+I created the rules below based on my p2 profiling and subsequent investigations. They are intended to support my primary analytical question: **How does Citi Bike trip volume vary across dates and times?**, as well as my secondary question concerning trip duration.
 
 | Area | Observed Evidence | Curation Rule | Justification |
 |---|---|---|---|
 | **Grain and identifiers** | 12 duplicate pairs were identified using `bikeid` and `starttime`. | Define one Curated row as one distinct trip observation. Generate a deterministic `trip_id` from `bikeid` and `starttime`. | Provides a consistent trip identifier and prevents double-counting in trip-volume analysis. |
 | **Duplicate records** | Of the 12 pairs, 11 had different durations, and one also had a different end station. | Retain the record with the latest `stoptime`, then longest `tripduration`, then highest deterministic full-row hash if needed. | Resolves repeated identifiers consistently without assuming the selected record is necessarily more accurate. |
-| **Timestamp types** | `starttime` and `stoptime` are already stored as `DATETIME`, with varying fractional-second precision. | Preserve both fields and their existing data types. | BigQuery already supports the observed precision, so conversion or standardization is unnecessary. |
-| **Missing timestamps** | No NULL values were identified in `starttime` or `stoptime` across 53,108,721 Raw records. | No missing-timestamp replacement or exclusion rule is required. | All Raw records have the timestamps needed for temporal analysis. |
+| **Start date validity** | Initial p0 profiling confirmed that the minimum and maximum `starttime` values fall within the expected reporting period. | Preserve the original start dates without applying additional date-based filtering. | The observed date range is consistent with the expected temporal coverage of the dataset, so additional filtering is unnecessary. |
 | **Duration discrepancies** | 799 Raw records had differences greater than 60 seconds between reported and calculated duration. Some discrepancies may be related to daylight saving time. | Calculate the elapsed duration and flag differences greater than 60 seconds using `duration_review_flag`. | Identifies potentially inconsistent records without assuming every discrepancy is an error. |
 | **Chronological inconsistencies** | 119 Raw records had `stoptime` earlier than `starttime`. Some discrepancies may be related to daylight saving time. | Flag these records using `chronology_review_flag`. | Identifies implausible timestamp sequences for review. |
 | **Unusually long trips** | 11,513 Raw records had durations exceeding 24 hours; the maximum was approximately 226 days. | Flag trips exceeding 86,400 seconds using `long_duration_review_flag`. | Identifies unusually long rentals that may reflect operational or recording issues. |
 | **Missing nonessential attributes** | Fields such as `gender` and `customer_plan` are not required to answer the primary question. | Preserve these attributes, including missing values, without using them as exclusion criteria. | Avoids unnecessarily reducing trip counts based on attributes unrelated to date/time analysis. |
-| **Final Curated eligibility** | Some deduplicated records fail one or more duration or chronology checks. | Preserve all deduplicated records and their flags in the intermediate table. Exclude records with any of the three flags from the final Curated table. | Establishes a consistent quality-filtered analytical population while retaining excluded observations for review. |
-| **Relationships and joins** | Curation is performed using a single Raw trip table. | No joins are performed in Curated. Fact and dimension relationships will be implemented in Serving. | Preserves the intended grain and avoids introducing row multiplication during curation. |
+| **Final Curated eligibility** | Profiling identified duplicate identifiers and several potential timestamp and duration inconsistencies. | Retain all deduplicated trip records and their associated data-quality flags in `curated_citibike_trips`. No records will be excluded solely on the basis of the three quality flags. | Preserves potentially valid trip observations while maintaining transparency regarding unresolved data-quality issues. |
+| **Dimensional modeling** | The analytical questions require grouping trip observations by calendar date and time of day. | Implement `fact_trip`, `dim_date`, and `dim_time` in Curated. Derive date and time dimension keys from `starttime`. | Establishes a reusable dimensional model that supports consistent temporal analysis while preserving the trip-level grain. |
+| **Fact implementation** | `curated_citibike_trips` and `fact_trip` share the same grain. | Implement `fact_trip` as a logical view over `curated_citibike_trips`, retaining the trip identifier, relevant measures, dimension keys, and data-quality flags. | Avoids redundant physical storage while maintaining a logical separation between source-aligned Curated data and the dimensional model. |
+| **Relationships and joins** | Each trip has a recorded start timestamp from which a calendar date and hour can be derived. | Establish many-to-one relationships from `fact_trip` to `dim_date` and `dim_time`. Validate dimension key uniqueness, referential integrity, and preservation of the fact grain. | Supports consistent temporal grouping without introducing row multiplication or unintentionally excluding trips. |
+| **Measure-specific eligibility (Serving)** | Trip-volume and trip-duration analyses have different data-quality requirements. | Include all distinct trips in volume-based measures. Use the original `tripduration` for duration-based measures, excluding trips flagged by `long_duration_review_flag`. | Preserves trip counts while preventing extreme durations from disproportionately influencing duration statistics. |
+
+Based on these rules, the only expected reduction in row count between Raw and `curated_citibike_trips` is the removal of 12 duplicate records. The dimensional model is expected to preserve this same trip-level population.
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
 
