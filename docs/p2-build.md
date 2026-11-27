@@ -6,6 +6,7 @@
 |---|---|
 | Audience | Citi Bike's operations planning team, who is responsible for understanding historical ridership demand |
 | Primary analytical question | How does trip volume vary by month, season, year, day of week and hour of day? |
+| Supporting analytical question | How do average trip duration differ by membership type, time of day and weekday versus weekend usage? |
 
 ## Source identifiers
 
@@ -67,7 +68,7 @@ Creation date: Nov 15, 2026, 10:21:33 PM UTC-6
 
 # 2. Build Curated at the intended grain
 
-My curation rules will primarily focus on supporting my main analytical questions: **How does trip volume vary across dates and times?** and **How do average trip duration differ by membership type, time of day and weekday versus weekend usage?**. With this in mind, the curation process needs to accomplish three key objectives:
+My curation rules will primarily focus on supporting my main analytical questions: **How does trip volume vary across dates and times?** and **How do average trip duration differ by membership type, time of day and weekday versus weekend usage?** With this in mind, the curation process needs to accomplish three key objectives:
 
 1. **Ensure each trip is counted once** to avoid inflating trip volumes.
 2. **Ensure trips are assigned to the correct date and time** for accurate temporal analysis.
@@ -166,7 +167,7 @@ The minimum duration of 60 seconds, on the other hand, is consistent with Citi B
 
 Based on these investigations, I determined that timestamp and duration inconsistencies do not necessarily invalidate the occurrence of a trip. Furthermore, the suitability of a record depends on the analytical question it is intended to support.
 
-While my primary analytical question focuses on **trip volume by date and time**, another important question (Question 3) focuses on **trip duration**. Therefore, I will apply measure-specific eligibility criteria rather than universally excluding records with potential data-quality issues.
+While my primary analytical question focuses on **trip volume by date and time**, the supporting question focuses on **trip duration**. Therefore, I will apply measure-specific eligibility criteria rather than universally excluding records with potential data-quality issues.
 
 - **Trip volume analysis:** All distinct trips will be retained, including those with unusually long durations, duration discrepancies, or chronological inconsistencies. These issues do not necessarily invalidate the occurrence of a trip or its recorded start date and time.
 - **Trip duration analysis:** The original reported `tripduration` will be used rather than a duration calculated from the timestamps. Trips exceeding 24 hours will be excluded from duration-based calculations to prevent extreme values from disproportionately influencing the results.
@@ -186,6 +187,15 @@ These flags identify potentially problematic observations without automatically 
 No records will be removed from Curated solely on the basis of these three flags. This approach preserves the intended trip-level grain, minimizes unnecessary exclusions and allows different analytical questions to use appropriate subsets of the same trip population.
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
+
+### 3. Evaluating additional source attributes
+
+I also investigated the completeness and analytical relevance of additional source attributes.
+
+Profiling revealed that `customer_plan` is entirely NULL across all 53,108,721 Raw records. Since this field contains no usable information, I will omit it from Curated while retaining it in Raw to preserve the original source schema.
+
+Other partially populated attributes, including station information and demographic attributes, will be retained without imputing missing values or excluding records based on their completeness. Although some of these attributes are not required for the current analytical questions, they do support the additional analytical questions noted in p0.
+
 
 ## Curated objects
 
@@ -220,7 +230,8 @@ I created the rules below based on my p2 profiling and subsequent investigations
 | **Duration discrepancies** | 799 Raw records had differences greater than 60 seconds between reported and calculated duration. Some discrepancies may be related to daylight saving time. | Calculate the elapsed duration and flag differences greater than 60 seconds using `duration_review_flag`. | Identifies potentially inconsistent records without assuming every discrepancy is an error. |
 | **Chronological inconsistencies** | 119 Raw records had `stoptime` earlier than `starttime`. Some discrepancies may be related to daylight saving time. | Flag these records using `chronology_review_flag`. | Identifies implausible timestamp sequences for review. |
 | **Unusually long trips** | 11,513 Raw records had durations exceeding 24 hours; the maximum was approximately 226 days. | Flag trips exceeding 86,400 seconds using `long_duration_review_flag`. | Identifies unusually long rentals that may reflect operational or recording issues. |
-| **Missing nonessential attributes** | Fields such as `gender` and `customer_plan` are not required to answer the primary question. | Preserve these attributes, including missing values, without using them as exclusion criteria. | Avoids unnecessarily reducing trip counts based on attributes unrelated to date/time analysis. |
+| **Entirely unpopulated attributes** | `customer_plan` is NULL across all 53,108,721 Raw records. | Retain the field in Raw but omit it from Curated. | The field provides no analytical value, while retaining it in Raw preserves the original source schema.* |
+| **Missing nonessential attributes** | Additional source attributes, including station IDs, station names, station coordinates, `birth_year`, and `gender`, are not required for the current analytical questions. | Preserve these attributes and their existing data types without imputing missing values or excluding records based on their completeness. | Avoids unnecessary record exclusions while preserving potentially useful information for future or secondary analyses. |
 | **Final Curated eligibility** | Profiling identified duplicate identifiers and several potential timestamp and duration inconsistencies. | Retain all deduplicated trip records and their associated data-quality flags in `curated_citibike_trips`. No records will be excluded solely on the basis of the three quality flags. | Preserves potentially valid trip observations while maintaining transparency regarding unresolved data-quality issues. |
 | **Dimensional modeling** | The analytical questions require grouping trip observations by calendar date and time of day. | Implement `fact_trip`, `dim_date`, and `dim_time` in Curated. Derive date and time dimension keys from `starttime`. | Establishes a reusable dimensional model that supports consistent temporal analysis while preserving the trip-level grain. |
 | **Fact implementation** | `curated_citibike_trips` and `fact_trip` share the same grain. | Implement `fact_trip` as a logical view over `curated_citibike_trips`, retaining the trip identifier, relevant measures, dimension keys, and data-quality flags. | Avoids redundant physical storage while maintaining a logical separation between source-aligned Curated data and the dimensional model. |
@@ -231,13 +242,19 @@ Based on these rules, the only expected reduction in row count between Raw and `
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
 
+*Note: future source deliveries could contain populated customer_plan values. I decided to omit this filed based on the current dataset - this is not a permanent assumption about the source.
+
 ## Curated row count
 
-53,096,704
+53,108,709
 
 ## Curation vs. Raw
 
-The difference in row counts between Raw and final Curated results from removing 12 duplicate records and excluding trips flagged for duration or chronological inconsistencies, while retaining those flagged records in the intermediate Curated table for further review.
+The difference in row counts between Raw and Curated results from the resolution of duplicate composite identifiers.
+
+Records with duration discrepancies, chronological inconsistencies and unusually long durations are flagged but retained in Curated. Measure-specific eligibility rules will be applied in Serving rather than removing potentially valid trip observations during curation.
+
+No joins are performed when creating `curated_citibike_trips`. The dimensional model will be implemented using this deduplicated population and is expected to preserve the same trip-level grain and row count.
 
 ## Field trace from P1
 
@@ -247,14 +264,16 @@ Field from p1: `starttime`
 |---|---|---|
 | **Source** | `citibike_trips.starttime` | Original trip start timestamp |
 | **Raw** | `raw_citibike_trips.starttime` | Preserved without transformation |
-| **Curated Intermediate** | `starttime` (DATETIME) | Preserved and used with `bikeid` for deduplication |
-| **Final Curated** | `starttime` (DATETIME) | Retained for records passing quality checks |
-| **Serving (planned)** | Date and time dimension keys derived from `starttime` | Supports grouping trips by date and hour |
-| **Audience Output (planned)** | `COUNT(*) AS trip_volume` | Measures trip volume across dates and hours |
+| **Curated Trip table** | `curated_citibike_trips.starttime` (DATETIME) | Preserved in its original data type and used with `bikeid` for deduplication and deterministic `trip_id` generation. |
+| **Curated Fact view** | Date and time dimension keys derived from `starttime` in `fact_trip`. | Establishes relationships with `dim_date` and `dim_time` while preserving the trip-level grain. |
+| **Curated Dimensions** | Calendar date and hour-of-day attributes in `dim_date` and `dim_time`. | Supports consistent temporal grouping and aggregation. |
+| **Serving (planned)** | `COUNT(*) AS trip_volume` | Calculates trip volume across dates and hours using the Curated dimensional model. |
+| **Audience output (planned)** | Trip-volume visualizations by date and hour of day. | Supports the identification of temporal ridership patterns and peak usage periods. |
 
 **Observed evidence:** All 53,108,721 Raw records contained a non-NULL `starttime`. The field was already stored as `DATETIME`, so no type conversion was necessary. The combination of `bikeid` and `starttime` identified 12 duplicate pairs, which are resolved during curation.
 
-**Curation rule:** Preserve `starttime` in its original `DATETIME` type and use it as part of the composite identifier for deduplication. Records with duration or chronological inconsistencies are flagged in the intermediate Curated table, with flagged records excluded from the final Curated table. Date and hour attributes will be derived from `starttime` in Serving rather than Curated.
+**Curation rule:** Preserve `starttime` in its original `DATETIME` type and use it as part of the composite identifier for deduplication and deterministic `trip_id` generation. Records with duration discrepancies, chronological inconsistencies, or unusually long durations are flagged but retained in `curated_citibike_trips`, as these issues do not necessarily invalidate the occurrence of a trip or its recorded start time.
 
-**Planned audience output:** A dashboard showing trip volume by date, along with an hourly ridership distribution to identify peak usage periods. These outputs will be built using the dimensional model in Serving, with trip volume calculated from records passing the Curated quality checks.
+Date and time dimension keys will be derived from `starttime` in the Curated fact view.
 
+**Planned audience output:** A dashboard showing trip volume by date, along with an hourly ridership distribution to identify peak usage periods. These outputs will use the dimensional model implemented in Curated, with trip volume calculated in Serving. All distinct trips, including those with data-quality flags, will contribute to trip-volume calculations.

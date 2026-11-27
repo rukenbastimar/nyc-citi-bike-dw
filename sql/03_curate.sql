@@ -128,7 +128,7 @@ the reported trip durations might be using UTC, as opposed to local time,
 which would explain why some records have a positive tripduration value
 but a negative calculation of stoptime - starttime.
 
-To confirm this, I ran the following query to invetigate records where
+To confirm this, I ran the following query to investigate records where
 the observed discrepancy was around 3600 seconds (1 hour) since that's
 the expected difference due to timezone conversion. */
 
@@ -170,10 +170,11 @@ stoptime precedes starttime will also be flagged. */
 
 CREATE SCHEMA IF NOT EXISTS `seis-732-508001.curated`;
 
--- STEP 1: Intermediate Curated table
--- Deduplicate trips and apply data-quality flags
+-- STEP 1: Curated trip table
+-- deduplicate trips, preserve source attributes,
+-- and apply data-quality flags without excluding flagged records.
 
-CREATE OR REPLACE TABLE `seis-732-508001.curated.citibike_trips_intermediate`
+CREATE OR REPLACE TABLE `seis-732-508001.curated.curated_citibike_trips`
 AS
 WITH
   deduplicated AS (
@@ -201,10 +202,10 @@ WITH
     FROM deduplicated
   )
 SELECT
-  -- Stable trip identifier
+  -- stable trip identifier
   TO_HEX(SHA256(TO_JSON_STRING(STRUCT(bikeid, starttime)))) AS trip_id,
 
-  -- Original source attributes
+  -- original source attributes
   tripduration,
   starttime,
   stoptime,
@@ -222,13 +223,18 @@ SELECT
   gender,
   customer_plan,
 
-  -- Duration validation
+  -- duration validation
+  -- calculated duration is used for validation only.
+  -- reported tripduration is preserved for analytical use.
   calculated_duration_seconds,
   ROUND(
     tripduration - calculated_duration_seconds, 2)
     AS duration_difference_seconds,
 
-  -- Data-quality flags
+  -- data-quality flags
+  -- flags identify potential issues without excluding records.
+  -- long-duration eligibility will be applied to duration
+  -- measures in the Serving layer.
   ABS(
     tripduration - calculated_duration_seconds)
     > 60 AS duration_review_flag,
@@ -236,14 +242,15 @@ SELECT
   tripduration > 86400 AS long_duration_review_flag
 FROM validated;
 
--- STEP 2: Final Curated table
--- Retain only trips passing all quality checks
-
-CREATE OR REPLACE TABLE `seis-732-508001.curated.curated_citibike_trips`
-AS
-SELECT *
-FROM `seis-732-508001.curated.citibike_trips_intermediate`
-WHERE
-  NOT duration_review_flag
-  AND NOT chronology_review_flag
-  AND NOT long_duration_review_flag;
+/* Verify the curated data */
+SELECT
+  COUNT(*) AS total_curated_rows,
+  COUNTIF(duration_review_flag) AS duration_discrepancies,
+  COUNTIF(chronology_review_flag) AS chronology_inconsistencies,
+  COUNTIF(long_duration_review_flag) AS long_duration_trips,
+  COUNTIF(
+    duration_review_flag
+    OR chronology_review_flag
+    OR long_duration_review_flag
+  ) AS total_flagged_trips
+FROM `seis-732-508001.curated.curated_citibike_trips`;
