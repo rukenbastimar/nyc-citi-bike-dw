@@ -166,13 +166,9 @@ I will retain these records in Curated and flag those with a duration
 difference greater than 60 seconds for further review. Records where 
 stoptime precedes starttime will also be flagged. */
 
-/* full curation SQL */
+/* 3. Full curation SQL */
 
 CREATE SCHEMA IF NOT EXISTS `seis-732-508001.curated`;
-
--- STEP 1: Curated trip table
--- deduplicate trips, preserve source attributes,
--- and apply data-quality flags without excluding flagged records.
 
 CREATE OR REPLACE TABLE `seis-732-508001.curated.curated_citibike_trips`
 AS
@@ -203,7 +199,7 @@ WITH
   )
 SELECT
   -- stable trip identifier
-  ROW_NUMBER() OVER (ORDER BY bikeid, starttime) AS trip_id,
+  ROW_NUMBER() OVER (ORDER BY bikeid, starttime) AS trip_key,
 
   -- original source attributes
   tripduration,
@@ -241,15 +237,123 @@ SELECT
   tripduration > 86400 AS long_duration_review_flag
 FROM validated;
 
-/* Verify the curated data */
+/* 4. Dimensional modeling SQL */
+
+/* DIM_DATE */
+
+-- generates a continuous calendar based on the minimum and maximum trip start dates in Curated
+-- grain: one calendar date
+
+CREATE OR REPLACE TABLE `seis-732-508001.curated.dim_date`
+AS
+WITH
+  date_bounds AS (
+    SELECT
+      MIN(DATE(starttime)) AS min_date,
+      MAX(DATE(starttime)) AS max_date
+    FROM `seis-732-508001.curated.curated_citibike_trips`
+  )
 SELECT
-  COUNT(*) AS total_curated_rows,
-  COUNTIF(duration_review_flag) AS duration_discrepancies,
-  COUNTIF(chronology_review_flag) AS chronology_inconsistencies,
-  COUNTIF(long_duration_review_flag) AS long_duration_trips,
-  COUNTIF(
-    duration_review_flag
-    OR chronology_review_flag
-    OR long_duration_review_flag
-  ) AS total_flagged_trips
-FROM `seis-732-508001.curated.curated_citibike_trips`;
+  CAST(FORMAT_DATE('%Y%m%d', calendar_date) AS INT64)
+    AS date_key,
+  calendar_date AS full_date,
+  EXTRACT(YEAR FROM calendar_date) AS year,
+  EXTRACT(QUARTER FROM calendar_date) AS quarter,
+  EXTRACT(MONTH FROM calendar_date) AS month,
+  FORMAT_DATE('%B', calendar_date) AS month_name,
+
+  -- seasons follow meteorological definitions
+  CASE
+    WHEN EXTRACT(MONTH FROM calendar_date) IN (12, 1, 2)
+      THEN 'Winter'
+    WHEN EXTRACT(MONTH FROM calendar_date) IN (3, 4, 5)
+      THEN 'Spring'
+    WHEN EXTRACT(MONTH FROM calendar_date) IN (6, 7, 8)
+      THEN 'Summer'
+    ELSE 'Fall'
+    END AS season,
+  FORMAT_DATE('%A', calendar_date) AS day_of_week,
+  MOD(EXTRACT(DAYOFWEEK FROM calendar_date) + 5, 7) + 1
+    AS day_of_week_number,
+  EXTRACT(DAYOFWEEK FROM calendar_date)
+    IN (1, 7)
+    AS is_weekend
+FROM
+  date_bounds,
+  UNNEST(GENERATE_DATE_ARRAY(min_date, max_date))
+    AS calendar_date;
+
+/* DIM_TIME */
+
+-- grain: one hour of the day
+
+CREATE OR REPLACE TABLE `seis-732-508001.curated.dim_time`
+AS
+SELECT
+  hour AS time_key,
+  hour,
+  FORMAT_TIME('%I %p', TIME(hour, 0, 0))
+    AS hour_label,
+  CASE
+    WHEN hour BETWEEN 0 AND 5 THEN 'Night'
+    WHEN hour BETWEEN 6 AND 11 THEN 'Morning'
+    WHEN hour BETWEEN 12 AND 17 THEN 'Afternoon'
+    ELSE 'Evening'
+    END AS time_of_day,
+  CASE
+    WHEN hour BETWEEN 0 AND 5 THEN 1
+    WHEN hour BETWEEN 6 AND 11 THEN 2
+    WHEN hour BETWEEN 12 AND 17 THEN 3
+    ELSE 4
+    END AS time_of_day_sort
+FROM UNNEST(GENERATE_ARRAY(0, 23)) AS hour;
+
+/* DIM_MEMBERSHIP */
+
+-- grain: one membership category
+
+CREATE OR REPLACE TABLE `seis-732-508001.curated.dim_membership`
+AS
+SELECT
+  1 AS membership_key,
+  'Customer' AS membership_type
+UNION ALL
+SELECT
+  2 AS membership_key,
+  'Subscriber' AS membership_type;
+
+  /* FACT_TRIP */
+
+-- trip fact view
+-- grain: one distinct trip observation
+
+CREATE OR REPLACE VIEW `seis-732-508001.curated.fact_trip`
+AS
+SELECT
+  c.trip_key,
+  c.bikeid,
+  c.starttime,
+
+  -- date dimension foreign key
+  CAST(FORMAT_DATE('%Y%m%d', DATE(c.starttime)) AS INT64)
+    AS start_date_key,
+
+  -- time dimension foreign key
+  EXTRACT(HOUR FROM c.starttime)
+    AS start_time_key,
+
+  -- membership dimension foreign key
+  m.membership_key,
+
+  -- trip measure
+  c.tripduration,
+
+  -- data-quality flags
+  c.duration_review_flag,
+  c.chronology_review_flag,
+  c.long_duration_review_flag
+
+FROM `seis-732-508001.curated.curated_citibike_trips` AS c
+
+LEFT JOIN `seis-732-508001.curated.dim_membership` AS m
+  ON c.usertype = m.membership_type;
