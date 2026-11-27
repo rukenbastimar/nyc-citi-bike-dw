@@ -203,7 +203,7 @@ WITH
   )
 SELECT
   -- stable trip identifier
-  TO_HEX(SHA256(TO_JSON_STRING(STRUCT(bikeid, starttime)))) AS trip_id,
+  ROW_NUMBER() OVER (ORDER BY bikeid, starttime) AS trip_id,
 
   -- original source attributes
   tripduration,
