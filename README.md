@@ -7,9 +7,9 @@ This project explores historical NYC Citi Bike ridership data using Google BigQu
 ## P2 files
 
 - [P2 Build](docs/p2-build.md) - Build explanation, run order, check results, and field trace
-- [Ingest](sql/02_ingest.sql) - Source-to-Raw step, when SQL performs that step
-- [Curate](sql/03_curate.sql) - Curated transformations, dimensional model build
-- [Acceptance](sql/04_acceptance.sql) - Acceptance checks
+- [Ingest SQL](sql/02_ingest.sql) - Source-to-Raw 
+- [Curate SQL](sql/03_curate.sql) - Curated transformations, dimensional model build
+- [Acceptance SQL](sql/04_acceptance.sql) - Acceptance checks
 
 ## P1 Files
 
