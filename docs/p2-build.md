@@ -434,7 +434,16 @@ The information contained in these logical views will parallel the visualization
 | Purpose | Support analysis of seasonal ridership patterns and changes in seasonal demand across years. |
 | Analytical questions | Q1 from P0 |
 
-### iii. **serving_weekday_weekend_ridership**
+### iii. **serving_daily_hourly_ridership**
+
+| Attribute | Description |
+|---|---|
+| Object type | Logical view |
+| Grain | One row per calendar date and hour of day combination for which at least one eligible trip was recorded. |
+| Purpose | Support analysis of daily and hourly ridership patterns, peak demand periods, and variations in ridership by day of week and time of day. |
+| Analytical questions | Q1 from P0 |
+
+### iv. **serving_weekday_weekend_ridership**
 
 | Attribute | Description |
 |---|---|
@@ -443,7 +452,7 @@ The information contained in these logical views will parallel the visualization
 | Purpose | Support comparison of weekday and weekend ridership patterns using total trip counts and average daily trip counts to account for differences in the number of observed weekdays and weekend days. |
 | Analytical questions | Q1 from P0 |
 
-### iv. **serving_trip_duration**
+### v. **serving_trip_duration**
 
 | Attribute | Description |
 |---|---|
@@ -452,7 +461,7 @@ The information contained in these logical views will parallel the visualization
 | Purpose | Support analysis of average trip duration and variations in trip duration across membership types, times of day, and weekday versus weekend periods. |
 | Analytical questions | Q3 from P0 |
 
-### v. **serving_membership_trends**
+### vi. **serving_membership_trends**
 
 | Attribute | Description |
 |---|---|
