@@ -1,6 +1,6 @@
 # 1. Establish the input and run ingestion
 
-## Audience and primary analytical question
+## a. Audience and primary analytical question
 
 | Field | Value |
 |---|---|
@@ -8,7 +8,7 @@
 | Primary analytical question | How does trip volume vary by month, season, year, day of week and hour of day? |
 | Supporting analytical question | How do average trip duration differ by membership type, time of day and weekday versus weekend usage? |
 
-## Source identifiers
+## b. Source identifiers
 
 | Field | Value |
 |---|---|
@@ -20,7 +20,7 @@
 | Data location | US |
 | Execution project | `seis-732-508001` |
 
-### Source table profile
+### i. Source table profile
 | Attribute | Value |
 |---|---|
 | Grain | One row represents one recorded Citi Bike trip event. |
@@ -28,7 +28,7 @@
 | Date range | July 1, 2013 to May 31, 2018 (based on recorded trip times). |
 | Candidate identifier | `bikeid` and `starttime` |
 
-## Load decisions
+## c. Load decisions
 | Decision | My choice | Why it fits this source |
 |---|---|---|
 | Source format and header row | Native BigQuery table; no header handling required | The source is an existing table in the BigQuery Public Datasets project. Since the column names and data types are already defined, header-row settings are not applicable. |
@@ -38,7 +38,7 @@
 | Append or replace on repeated loads | CREATE OR REPLACE TABLE | Replacing the raw table prevents duplicate records from being introduced when reloading the same source table. |
 | Source-to-Raw filtering | CREATE OR REPLACE TABLE ... AS SELECT with a WHERE condition | The query excludes records where all fields are NULL or blank while preserving partially populated records and duplicate composite identifiers for the curated layer. |
 
-## Source-to-Raw reproducibility
+## d. Source-to-Raw reproducibility
 
 [Ingestion SQL: 02_ingest.sql](../sql/02_ingest.sql)
 
@@ -47,12 +47,12 @@ Source row count: 58,937,715
 Raw row count: 53,108,721  
 Rows excluded during ingestion: 5,828,994
 
-### Raw row grain
+### i. Raw row grain
 
 One row represents one source record of a Citi Bike trip, including partially populated records and records with duplicate composite identifiers (`bikeid` + `starttime`). 
 Each row retains the original source attributes without additional transformations.
 
-### Reproducibility and Source limitations
+### ii. Reproducibility and Source limitations
 
 I created an initial snapshot of the filtered Raw table (raw.raw_citibike_trips_initial_snapshot) to establish a fixed baseline of the 53,108,721 records retained during ingestion.
 
@@ -62,7 +62,7 @@ Since the public source is externally maintained, future ingestion runs may prod
 
 Creation date: Nov 15, 2026, 10:21:33 PM UTC-6
 
-### Raw objects
+### iii. Raw objects
 1. seis-732-508001.raw.raw_citibike_trips
 2. seis-732-508001.raw.raw_citibike_trips_initial_snapshot
 
@@ -84,7 +84,7 @@ I will also perform additional validation checks to identify potential data-qual
 
 These investigations will inform my final curation rules, with the goal of preserving as many valid trip records as possible while ensuring reliable trip-volume analysis.
 
-## 1. Investigating potential duplicate trips
+## a. Investigating potential duplicate trips
 
 First, I investigated whether there were any patterns among the potentially duplicated trips to determine whether records should be excluded individually or resolved through a consistent curation rule.
 
@@ -98,11 +98,11 @@ Given the small number of affected records relative to the overall dataset, I co
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
 
-## 2. Validating timestamps and trip durations
+## b. Validating timestamps and trip durations
 
 Next, I investigated the timestamp columns to ensure that trips have plausible durations and to identify any chronological inconsistencies.
 
-### Timestamp completeness and chronology
+### i. Timestamp completeness and chronology
 
 My initial profiling of the **53,108,721 Raw records** revealed:
 
@@ -117,7 +117,7 @@ Both timestamp columns are already stored as `DATETIME` in BigQuery. Even though
 
 The presence of 119 records where `stoptime` precedes `starttime` prompted me to further investigate the relationship between the recorded timestamps and the reported trip duration.
 
-### Comparison of reported and calculated trip durations
+### ii. Comparison of reported and calculated trip durations
 
 I compared the reported `tripduration` against the elapsed time calculated from `starttime` and `stoptime`.
 
@@ -142,7 +142,7 @@ Given these findings, I will retain the original `tripduration` as the basis for
 
 Now that the duration field for analysis is established, I then investigated the distribution of the reported trip durations to determine what additional rules might be needed.
 
-### Reported trip duration distribution
+### iii. Reported trip duration distribution
 
 Additional profiling revealed:
 
@@ -163,7 +163,7 @@ Given that 99 percent of recorded trips have a duration of approximately an hour
 
 The minimum duration of 60 seconds, on the other hand, is consistent with Citi Bike's documented practice of excluding trips shorter than 60 seconds. Additionally, no nonpositive durations were identified. Therefore, I will not introduce an additional minimum duration threshold for the current dataset.
 
-## 3. Considerations and final curation decisions
+## c. Considerations and final curation decisions
 
 Based on these investigations, I determined that timestamp and duration inconsistencies do not necessarily invalidate the occurrence of a trip. Furthermore, the suitability of a record depends on the analytical question it is intended to support.
 
@@ -188,7 +188,7 @@ No records will be removed from Curated solely on the basis of these three flags
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
 
-## 4. Evaluating additional source attributes
+## d. Evaluating additional source attributes
 
 I also investigated the completeness and analytical relevance of additional source attributes.
 
@@ -197,7 +197,7 @@ Profiling revealed that `customer_plan` is entirely NULL across all 53,108,721 R
 Other partially populated attributes, including station information and demographic attributes, will be retained without imputing missing values or excluding records based on their completeness. Although some of these attributes are not required for the current analytical questions, they do support the additional analytical questions noted in p0.
 
 
-## 5. Curated objects
+## e. Curated objects
 
 I will implement the dimensional model in the Curated layer.
 
@@ -214,11 +214,11 @@ The Curated layer will preserve all distinct trip observations and their associa
 
 The Serving layer will apply measure-specific eligibility rules and provide audience-facing analytical outputs. In particular, trips exceeding 24 hours will remain available for trip-volume analysis but will be excluded from duration-based calculations.
 
-## 6. Curated row grain
+## f. Curated row grain
 
 One curated row represents one distinct Citibike trip observation, identified by warehouse-generated trip_id.
 
-## 7. Curation rules
+## g. Curation rules
 
 I created the rules below based on my p2 profiling and subsequent investigations. They are intended to support my primary analytical question: **How does Citi Bike trip volume vary across dates and times?**, as well as my secondary question concerning trip duration.
 
@@ -245,11 +245,11 @@ Based on these rules, the only expected reduction in row count between Raw and `
 
 *Note: future source deliveries could contain populated customer_plan values. I decided to omit this filed based on the current dataset - this is not a permanent assumption about the source.
 
-## 8. Curated row count
+## h. Curated row count
 
 53,108,709
 
-## 9. Curation vs. Raw
+## i. Curation vs. Raw
 
 The difference in row counts between Raw and Curated results from the resolution of duplicate composite identifiers.
 
@@ -257,7 +257,7 @@ Records with duration discrepancies, chronological inconsistencies and unusually
 
 No joins are performed when creating `curated_citibike_trips`. The dimensional model will be implemented using this deduplicated population and is expected to preserve the same trip-level grain and row count.
 
-## 10. Field trace from P1
+## j. Field trace from P1
 
 Field from p1: `starttime`
 
@@ -283,9 +283,19 @@ Date and time dimension keys will be derived from `starttime` in the Curated fac
 
 Both project-specific risks I identified in P1 are still applicable to the implemented Curated model. I retained these risks but revised the planned checks to reflect the actual implementation.
 
-- **Risk 1: Missing or repeated trip identifiers (grain).** 
+## a. **Risk 1: Missing or repeated trip identifiers (grain).** 
 
-- **Risk 2: Incorrect date/time aggregation (primary result).** 
+This check calculates the expected population from Raw and compares the count to the curated trip table and fact view table rows. My results verified that the number of distinct trips in Raw matched the number of rows in Curated, that every retaind trip has a complete and unique ID, that the fact view preserved the Curated trip population, and that joining the dimensions did not introduce duplicate rows or unmatched relationships.
+
+## b. **Risk 2: Incorrect date/time aggregation (primary result).** 
+
+This check protects the meaning of a trip observation. Even if check 1 (above) passed, it is possible that trips are assigned to incorrect dates or hours, which would distort the ridership patterns while keeping the overall trip count the same.
+
+In this check, I calculated trip volumes directly from Curated using `start_time` as well as by joining the fact view with `dim_date` and `dim_time` and expected zero differences.
+
+The FULL OUTER JOIN allows identification of date-hour combinations that exist in one calculation but not the other.
+
+Additionally, I used an absolute difference due to the risk of positive and negative discrepancies canceling each other out.
 
 [Acceptance Checks SQL: 04_acceptance.sql](../sql/04_acceptance.sql)
 
