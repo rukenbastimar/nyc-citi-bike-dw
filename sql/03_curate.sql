@@ -1,6 +1,17 @@
-/* 1. Trip deduplication */
+/*
+Profiles Raw data to inform curation rules and identify data-quality issues.
+Resolves duplicate trip identifiers (bikeid + starttime) and assigns sequential integer trip keys.
+Applies data-quality flags while retaining all distinct trip observations.
+Creates Date, Time, and Membership dimension tables and the trip fact view to support trip-volume and trip-duration analysis.
+*/
 
-/* profiling */
+-- Instructions: For the reproducible curation SQL, go to Step 2 and run through the end. 
+-- Replace 'seis-732-508001' with your project ID. 
+-- Run after ingestion.
+
+-- Step 1: Profiling
+
+/* Trip deduplication */
 
 WITH duplicate_keys AS (
     SELECT bikeid, starttime
@@ -19,24 +30,7 @@ ORDER BY r.bikeid, r.starttime;
 mostly differed very slightly in duration. As a deterministic
 rule, curation will retain records with the longest trip duration. */
 
-/* curation rule (example) */
-
-SELECT *
-FROM `seis-732-508001.raw.raw_citibike_trips` AS r
-QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY bikeid, starttime
-    ORDER BY
-        stoptime DESC NULLS LAST,
-        tripduration DESC NULLS LAST,
-        FARM_FINGERPRINT(TO_JSON_STRING(r)) DESC
-) = 1;
-
-
-
-
-/* 2. Timestamp validation */
-
-/* profiling */
+/* Timestamp validation */
 
 SELECT
   COUNT(*) AS total_rows,
@@ -52,7 +46,7 @@ FROM `seis-732-508001.raw.raw_citibike_trips`;
 0 records where stop and starttimes were equal, which left
 53,108,602 with a valid sequence of events. */
 
-/* additional profiling */
+-- additional profiling
 
 SELECT
   COUNT(*) AS total_rows,
@@ -166,7 +160,7 @@ I will retain these records in Curated and flag those with a duration
 difference greater than 60 seconds for further review. Records where 
 stoptime precedes starttime will also be flagged. */
 
-/* 3. Full curation SQL */
+-- STEP 2: Create curated table
 
 CREATE SCHEMA IF NOT EXISTS `seis-732-508001.curated`;
 
@@ -237,7 +231,8 @@ SELECT
   tripduration > 86400 AS long_duration_review_flag
 FROM validated;
 
-/* Verify the curated data */
+-- STEP 2a: Verify the curated data
+
 SELECT
   COUNT(*) AS total_curated_rows,
   COUNTIF(duration_review_flag) AS duration_discrepancies,
@@ -260,7 +255,7 @@ total_flagged_trips: 12005
 
 */
 
-/* 4. Dimensional modeling SQL */
+-- STEP 3: Create dimensional tables
 
 /* DIM_DATE */
 
@@ -345,7 +340,9 @@ SELECT
   2 AS membership_key,
   'Subscriber' AS membership_type;
 
-  /* FACT_TRIP */
+-- STEP 4: Create fact view
+
+/* FACT_TRIP */
 
 -- trip fact view
 -- grain: one distinct trip observation

@@ -5,13 +5,18 @@ Based on early profiling, a blank record can be a combination of null numeric co
 Preserves duplicate identifiers (bikeid + starttime) and partially populated records for the curated layer.
 */
 
+-- Loading instructions: REPLACE 'seis-732-508001' with your project ID.
+
 -- Step 1: Create raw dataset in my BigQuery project (SUCCESS)
+
 CREATE SCHEMA IF NOT EXISTS `seis-732-508001.raw`
   OPTIONS (
     location = 'US',
     description = 'Raw Citi Bike trip data with fully NULL records excluded during ingestion.');
 
--- Step 2: Create and populate raw table from Source (SUCCESS). Data types are inherited from the source schema.
+-- Step 2: Create and populate raw table from Source (SUCCESS). 
+-- Data types are inherited from the source schema.
+
 CREATE OR REPLACE TABLE `seis-732-508001.raw.raw_citibike_trips`
 AS
 SELECT *
@@ -35,10 +40,14 @@ WHERE
   OR NULLIF(TRIM(customer_plan), '') IS NOT NULL;
 
 -- Step 3: Verify resulting row count (Result: 53,108,721)
+-- Additional loading instructions: Compare your result with the expected count found through 
+-- profiling source data (or verifying through the source schema in BigQuery.)
+
 SELECT COUNT(*) AS raw_row_count
 FROM `seis-732-508001.raw.raw_citibike_trips`;
 
 -- Step 4: Create a snapshot named raw_citibike_trips_initial_snapshot for comparison and recovery.
-CREATE SNAPSHOT TABLE `seis-732-508001.raw.raw_citibike_trips_initial_snapshot`
+
+CREATE SNAPSHOT TABLE IF NOT EXISTS `seis-732-508001.raw.raw_citibike_trips_initial_snapshot`
   CLONE
     `seis-732-508001.raw.raw_citibike_trips`;

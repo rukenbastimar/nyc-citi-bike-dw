@@ -1,3 +1,12 @@
+/*
+Validates the implemented Curated model through two acceptance checks.
+Verifies trip identifier uniqueness, population reconciliation, and dimension relationship integrity.
+Compares trip counts derived directly from starttime against counts calculated through the Date and Time dimensions.
+*/
+
+-- Instructions: Replace 'seis-732-508001' with your project ID.
+-- Run after curation.
+
 -- ACCEPTANCE CHECK 1
 -- Trip grain and population reconciliation
 

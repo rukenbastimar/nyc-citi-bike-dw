@@ -304,3 +304,50 @@ Additionally, I used an absolute difference due to the risk of positive and nega
 | **Risk 1: Missing or repeated trip identifiers.** Missing records, unresolved duplicates, or row multiplication during dimension joins could result in inaccurate trip volumes. | `05_acceptance_checks.sql` — Check 1: Trip grain and population reconciliation | The distinct Raw trip count, Curated row count, fact row count, distinct trip key count, and joined row count should all equal 53,108,709. Missing identifiers, repeated identifier groups, and unmatched dimension relationships should equal zero. These conditions verify that the implemented path preserves the intended trip-level grain. | Same as expected results | The intended trip-level grain is preserved throughout the implemented Curated path. |
 | **Risk 2: Incorrect date/time aggregation.** Incorrect temporal transformations or dimension joins could misrepresent ridership patterns across reporting periods. | `05_acceptance_checks.sql` — Check 2: Temporal aggregation accuracy | Trip counts calculated directly from `starttime` and through the dimensional model should match for every date-hour combination. Both calculations should account for 53,108,709 trips, with zero mismatched groups and zero total absolute difference. This verifies that the dimensional model preserves temporal aggregation accuracy. | Same as expected results | The implemented temporal transformations and joins preserve the expected distribution of trip volumes at the tested reporting grain |
 
+# 4. Make the run reproducible and record the next step
+
+The warehouse is implemented in my BigQuery project `seis-732-508001`. The current P2 implementation follows a full-replacement loading strategy with processing performed in dependency order from Raw ingestion through Curated dimensional modeling and acceptance checks.
+
+## a. Execution order
+
+Prerequisites before executing the workflow
+- Access to the Public Citi Bike source table `bigquery-public-data.new_york_citibike.citibike_trips`
+- Access to the BigQuery project `seis-732-508001`, with permissions to execute queries and create or replace datasets, tables, and views.
+- Availability of the SQL scripts in the project repository.
+
+1. Identify and verify access to the source data
+2. Create the Raw dataset
+3. Create the Raw table
+4. Verify that the Raw table successfully loaded the intended source records
+5. Create the Raw snapshot to preserve the initial input population for reproducibility
+6. Profile Raw data, deduplicate trip observations, assign trip keys, and generate data-quality flags
+7. Verify the Curated trip table.
+8. Create the three dimension tables (in any order)
+9. Create the fact view
+10. Verify grain, relationships, and temporal aggregation through acceptance checks
+11. Implement audience-facing measures and reporting objects (P3)
+
+## b. Links to each step
+
+1. `bigquery-public-data.new_york_citibike.citibike_trips`
+2. [sql/02_ingest.sql](../sql/02_ingest.sql) (Step 1)
+3. [sql/02_ingest.sql](../sql/02_ingest.sql) (Step 2)
+4. [sql/02_ingest.sql](../sql/02_ingest.sql) (Step 3)
+5. [sql/02_ingest.sql](../sql/02_ingest.sql) (Step 4)
+6. [sql/03_curate.sql](../sql/03_curate.sql) (Steps 1 and 2)
+7. [sql/03_curate.sql](../sql/03_curate.sql) (Step 2a)
+8. [sql/03_curate.sql](../sql/03_curate.sql) (Step 3)
+9. [sql/03_curate.sql](../sql/03_curate.sql) (Step 4)
+10. [sql/04_acceptance.sql](../sql/04_acceptance.sql) (Full SQL)
+11. To be completed in P3.
+
+The source table must be accessible before Raw ingestion, and the Raw table must exist before curation. 
+
+The Raw snapshot is created using `CREATE SNAPSHOT TABLE IF NOT EXISTS` to preserve the initial input population for comparison, reproducibility, and recovery. Unlike the active Raw table, the snapshot is not replaced during subsequent runs. The active Raw table remains the input to the curation process.
+
+The Curated trip table must be created before the dimension tables and fact view. All three dimension tables must exist before the fact view is created. Acceptance checks are performed after the complete Curated model is implemented.
+
+The current implementation follows a full-replacement loading strategy. The Raw table, Curated trip table, dimension tables, and fact view are replaced when their respective creation statements are rerun. No append operations are performed. Profiling, verification, and acceptance check queries are read-only and do not modify warehouse objects.
+
+Source and Raw row counts, profiling results, Curated row counts, and acceptance check results must be documented before subsequent runs replace the active warehouse objects. These results will provide a baseline for the same-input rerun and changed-input demonstrations in P3.
+
