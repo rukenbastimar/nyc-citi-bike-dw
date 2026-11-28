@@ -340,7 +340,7 @@ Prerequisites before executing the workflow:
 8. [sql/03_curate.sql](../sql/03_curate.sql) (Step 3)
 9. [sql/03_curate.sql](../sql/03_curate.sql) (Step 4)
 10. [sql/04_acceptance.sql](../sql/04_acceptance.sql) (Full SQL)
-11. To be completed in P3.
+11. [sql/05_serving.sql](../sql/05_serving.sql) (Full SQL)
 
 ## c. Dependencies, object replacement, evidence preservation
 
@@ -362,11 +362,19 @@ The next concrete step in P3 is to implement my Serving layer using the validate
 
 # 5. Build a Serving Output
 
-With the intention of answering all analytical questions stated in p0, I designed the Serving layer to include two physical aggregate tables built at different grains to support analytical needs related to two main themes: ridership and station demand. 
+My initial project proposal in p0 included station-level demand analysis as one of the four analytical questions. During the development of the Curated and Serving layers, additional complexities associated with historical station attributes were identified and recorded.
 
-The physical tables will be the source of a total of 8 logical views.
+Station names and geographic coordinates may change over time, and the available citibike_stations source table reflects current station information rather than historically versioned attributes.
 
-My intention is to have these two physical Serving tables act as reusable analytical foundation designed primarily for BI applications and analysts rather than direct consumption by business stakeholders.
+Given the scope and timeline of the current model, I decided to defer station-level demand analysis to a future iteration.
+
+Therefore, the current Serving layer will focus on three analytical domains:
+
+1. Histroical ridership trends
+2. Trip duration patterns
+3. Membership usage patterns
+
+All these questions can be derived from a single physical Serving aggregate table. This table will act as the analytical foundation designed for BI applications and analysts rather than direct consumption by business stakeholders. I will create logical views based on the Serving table that will be more accesible and useful for Citibike operational planning team, who is the primary audience for this project.
 
 ## a. Serving objects
 
@@ -379,7 +387,7 @@ My intention is to have these two physical Serving tables act as reusable analyt
 | Primary consumer | BI applications (Power BI or Tableau) and data analysts. |
 | Intended audience | Citi Bike operations planning team. |
 | Purpose | Support flexible analysis of historical ridership trends, trip duration, and membership usage patterns. |
-| Analytical questions | Q1, Q3, Q4 |
+| Analytical questions | Q1, Q3, Q4 from P0 |
 
 #### Dimensions and descriptive attributes
 
@@ -400,7 +408,11 @@ All temporal attributes are derived from the trip start timestamp.
 
 Average trip duration is calculated by dividing total trip duration by duration count at the desired analytical grain. For this historical dataset, duration_count is the same as trip_count, since all curated trips have a non-null `trip_duration` value. But I included this measure to make the Serving table more resilient to any future data deliveries where the duration column might be null.
 
-# 5. AI use
+# 6. Check one number
+# 7. Change one number and trace it
+
+### ii. **
+# 8. AI use
 
 I relied on AI (ChatGPT) to restructure my curation profiling to create a narrative (rather than querying the dataset in a seemingly arbitrary order). 
 
