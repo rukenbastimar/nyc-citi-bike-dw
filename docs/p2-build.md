@@ -398,15 +398,24 @@ All these questions can be derived from a single physical Serving aggregate tabl
 
 #### Measures
 
-| Measure | Aggregation | Description |
-|---|---|---|
-| `trip_count` | `COUNT(*)` | Total number of eligible trips. |
-| `total_trip_duration_seconds` | `SUM(tripduration)` | Total duration of eligible trips in seconds. |
-| `duration_count` | `COUNT(tripduration)` | Number of trips with a populated duration value. |
+| Measure | Initial Calculation (Curated → Serving) | Downstream Aggregation | Description |
+|---|---|---|---|
+| `trip_count` | `COUNT(*)` | `SUM(trip_count)` | Total number of eligible trips, regardless of duration. |
+| `total_trip_duration_seconds` | Conditional `SUM()` | `SUM(total_trip_duration_seconds)` | Total duration in seconds of trips with positive durations not exceeding 24 hours. |
+| `duration_count` | Conditional `COUNTIF()` | `SUM(duration_count)` | Number of trips eligible for duration-based analysis. |
+| `over_24h_count` | `COUNTIF(tripduration > 86400)` | `SUM(over_24h_count)` | Number of trips with recorded durations exceeding 24 hours. |
 
 All temporal attributes are derived from the trip start timestamp.
 
 Average trip duration is calculated by dividing total trip duration by duration count at the desired analytical grain. For this historical dataset, duration_count is the same as trip_count, since all curated trips have a non-null `trip_duration` value. But I included this measure to make the Serving table more resilient to any future data deliveries where the duration column might be null.
+
+Trips with recorded durations exceeding 24 hours remain eligible for ridership and membership usage analysis because unusually long durations do not necessarily invalidate the occurrence of a trip.
+
+However, duration-based measures in the Serving layer are
+restricted to trips with positive, populated durations not
+exceeding 24 hours to reduce the influence of extreme values on average trip duration statistics. For the historical dataset, trips longer than a day comprise less than 0.1 percent of the eligible trips, so the potential skew on the average trip duration would probably negligible, but I wanted to hold the data to a higher standard for the pipeline.
+
+To support transparency and data quality monitoring, the number of trips exceeding this threshold is retained as a separate additive measure.
 
 ## b. Serving objects: logical views
 
@@ -415,6 +424,8 @@ All logical Serving views are derived from `serving_ridership`. Each view provid
 These views are more appropriate for the Citi Bike operations planning team since they come 'pre-aggregated' at levels that are more easily understandable by non-technical stakeholders.
 
 The information contained in these logical views will parallel the visualizations created at the presentation layer.
+
+I added one additional logical view (vii) `serving_data_quality_summary` to support data quality monitoring.
 
 ### i. **serving_monthly_ridership**
 
@@ -470,10 +481,22 @@ The information contained in these logical views will parallel the visualization
 | Purpose | Support analysis of historical ridership trends by membership type, including absolute trip volumes and the relative contribution of each membership type to overall ridership. |
 | Analytical questions | Q4 from P0 |
 
-# 6. Check one number
-# 7. Change one number and trace it
+### vii. **serving_data_quality_summary**
 
-### ii. **
+### serving_data_quality_summary
+
+| Attribute | Description |
+|---|---|
+| Object type | Logical view |
+| Grain | One row representing the current processing and data quality summary of the warehouse. |
+| Primary consumer | Data analysts, warehouse developers, and data quality personnel. |
+| Intended audience | Technical stakeholders responsible for warehouse validation and maintenance. |
+| Purpose | Provide a consolidated summary of data ingestion, deduplication, analytical eligibility, record retention, aggregation efficiency, and cross-layer reconciliation. |
+| Analytical questions | Not directly associated with the analytical questions from P0. Supports warehouse validation and data quality monitoring. |
+
+# 6. Check one number: average trip duration
+
+# 7. Change one number and trace it
 # 8. AI use
 
 I relied on AI (ChatGPT) to restructure my curation profiling to create a narrative (rather than querying the dataset in a seemingly arbitrary order). 
