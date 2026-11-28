@@ -358,7 +358,47 @@ Source and Raw row counts, profiling results, Curated row counts, and acceptance
 
 The sequential integer trip key is reproducible when the input population remains unchanged but may be reassigned when records are added or removed. This limits key stability across changed-input runs. However, the original composite identifier (bikeid + starttime) is preserved for source traceability.
 
-The next concrete step in P3 is to implement my Serving layer using the validated Curated dimensional model. Trip-volume measures will include all retained trip observations, while average trip-duration measures will exclude trips exceeding 24 hours. Serving results will be independently validated against Curated data.
+The next concrete step in P3 is to implement my Serving layer using the validated Curated dimensional model. Trip-volume measures will include all retained trip observations, while average trip-duration measures at the presentation level will exclude trips exceeding 24 hours. Serving results will be independently validated against Curated data.
+
+# 5. Build a Serving Output
+
+With the intention of answering all analytical questions stated in p0, I designed the Serving layer to include two physical aggregate tables built at different grains to support analytical needs related to two main themes: ridership and station demand. 
+
+The physical tables will be the source of a total of 8 logical views.
+
+My intention is to have these two physical Serving tables act as reusable analytical foundation designed primarily for BI applications and analysts rather than direct consumption by business stakeholders.
+
+## a. Serving objects
+
+### i. **serving_ridership**
+
+| Attribute | Description |
+|---|---|
+| Object type | Physical aggregate table |
+| Grain | One row per calendar date, hour of day, and membership type combination for which at least one eligible trip was recorded. |
+| Primary consumer | BI applications (Power BI or Tableau) and data analysts. |
+| Intended audience | Citi Bike operations planning team. |
+| Purpose | Support flexible analysis of historical ridership trends, trip duration, and membership usage patterns. |
+| Analytical questions | Q1, Q3, Q4 |
+
+#### Dimensions and descriptive attributes
+
+- Calendar date, year, month, season
+- Day of week, weekday/weekend classification
+- Hour, time-of-day classification
+- Membership type
+
+#### Measures
+
+| Measure | Aggregation | Description |
+|---|---|---|
+| `trip_count` | `COUNT(*)` | Total number of eligible trips. |
+| `total_trip_duration_seconds` | `SUM(tripduration)` | Total duration of eligible trips in seconds. |
+| `duration_count` | `COUNT(tripduration)` | Number of trips with a populated duration value. |
+
+All temporal attributes are derived from the trip start timestamp.
+
+Average trip duration is calculated by dividing total trip duration by duration count at the desired analytical grain. For this historical dataset, duration_count is the same as trip_count, since all curated trips have a non-null `trip_duration` value. But I included this measure to make the Serving table more resilient to any future data deliveries where the duration column might be null.
 
 # 5. AI use
 
