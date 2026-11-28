@@ -207,6 +207,7 @@ I will implement the dimensional model in the Curated layer.
 | `fact_trip` | View | One distinct trip | Contains trip-level measures, dimension keys, and data-quality flags. |
 | `dim_date` | Table | One calendar date | Supports analysis by year, quarter, month, season, and day of the week. |
 | `dim_time` | Table | One hour of the day | Supports analysis of hourly ridership patterns and peak usage periods. |
+| `dim_membership` | Table | One membership category | Supports analysis based on membership category of observed trips. |
 
 All objects will be created within the `seis-732-508001.curated` dataset.
 
@@ -216,7 +217,7 @@ The Serving layer will apply measure-specific eligibility rules and provide audi
 
 ## f. Curated row grain
 
-One curated row represents one distinct Citibike trip observation, identified by warehouse-generated trip_id.
+One curated row represents one distinct Citibike trip observation, identified by warehouse-generated trip_key.
 
 ## g. Curation rules
 
@@ -224,7 +225,7 @@ I created the rules below based on my p2 profiling and subsequent investigations
 
 | Area | Observed Evidence | Curation Rule | Justification |
 |---|---|---|---|
-| **Grain and identifiers** | 12 duplicate pairs were identified using `bikeid` and `starttime`. | Define one Curated row as one distinct trip observation. Generate a deterministic `trip_id` from `bikeid` and `starttime`. | Provides a consistent trip identifier and prevents double-counting in trip-volume analysis. |
+| **Grain and identifiers** | 12 duplicate pairs were identified using `bikeid` and `starttime`. | Define one Curated row as one distinct trip observation. Generate a deterministic `trip_key` from `bikeid` and `starttime`. | Provides a consistent trip identifier and prevents double-counting in trip-volume analysis. |
 | **Duplicate records** | Of the 12 pairs, 11 had different durations, and one also had a different end station. | Retain the record with the latest `stoptime`, then longest `tripduration`, then highest deterministic full-row hash if needed. | Resolves repeated identifiers consistently without assuming the selected record is necessarily more accurate. |
 | **Start date validity** | Initial p0 profiling confirmed that the minimum and maximum `starttime` values fall within the expected reporting period. | Preserve the original start dates without applying additional date-based filtering. | The observed date range is consistent with the expected temporal coverage of the dataset, so additional filtering is unnecessary. |
 | **Duration discrepancies** | 799 Raw records had differences greater than 60 seconds between reported and calculated duration. Some discrepancies may be related to daylight saving time. | Calculate the elapsed duration and flag differences greater than 60 seconds using `duration_review_flag`. | Identifies potentially inconsistent records without assuming every discrepancy is an error. |
@@ -265,7 +266,7 @@ Field from p1: `starttime`
 |---|---|---|
 | **Source** | `citibike_trips.starttime` | Original trip start timestamp |
 | **Raw** | `raw_citibike_trips.starttime` | Preserved without transformation |
-| **Curated Trip table** | `curated_citibike_trips.starttime` (DATETIME) | Preserved in its original data type and used with `bikeid` for deduplication and deterministic `trip_id` generation. |
+| **Curated Trip table** | `curated_citibike_trips.starttime` (DATETIME) | Preserved in its original data type and used with `bikeid` for deduplication and deterministic `trip_key` generation. |
 | **Curated Fact view** | Date and time dimension keys derived from `starttime` in `fact_trip`. | Establishes relationships with `dim_date` and `dim_time` while preserving the trip-level grain. |
 | **Curated Dimensions** | Calendar date and hour-of-day attributes in `dim_date` and `dim_time`. | Supports consistent temporal grouping and aggregation. |
 | **Serving (planned)** | `COUNT(*) AS trip_volume` | Calculates trip volume across dates and hours using the Curated dimensional model. |
@@ -273,7 +274,7 @@ Field from p1: `starttime`
 
 **Observed evidence:** All 53,108,721 Raw records contained a non-NULL `starttime`. The field was already stored as `DATETIME`, so no type conversion was necessary. The combination of `bikeid` and `starttime` identified 12 duplicate pairs, which are resolved during curation.
 
-**Curation rule:** Preserve `starttime` in its original `DATETIME` type and use it as part of the composite identifier for deduplication and deterministic `trip_id` generation. Records with duration discrepancies, chronological inconsistencies, or unusually long durations are flagged but retained in `curated_citibike_trips`, as these issues do not necessarily invalidate the occurrence of a trip or its recorded start time.
+**Curation rule:** Preserve `starttime` in its original `DATETIME` type and use it as part of the composite identifier for deduplication and deterministic `trip_key` generation. Records with duration discrepancies, chronological inconsistencies, or unusually long durations are flagged but retained in `curated_citibike_trips`, as these issues do not necessarily invalidate the occurrence of a trip or its recorded start time.
 
 Date and time dimension keys will be derived from `starttime` in the Curated fact view.
 
@@ -283,11 +284,11 @@ Date and time dimension keys will be derived from `starttime` in the Curated fac
 
 Both project-specific risks I identified in P1 are still applicable to the implemented Curated model. I retained these risks but revised the planned checks to reflect the actual implementation.
 
-## a. **Risk 1: Missing or repeated trip identifiers (grain).** 
+## a. **Risk 1: Missing or repeated trip identifiers (grain)** 
 
 This check calculates the expected population from Raw and compares the count to the curated trip table and fact view table rows. My results verified that the number of distinct trips in Raw matched the number of rows in Curated, that every retaind trip has a complete and unique ID, that the fact view preserved the Curated trip population, and that joining the dimensions did not introduce duplicate rows or unmatched relationships.
 
-## b. **Risk 2: Incorrect date/time aggregation (primary result).** 
+## b. **Risk 2: Incorrect date/time aggregation (primary result)** 
 
 This check protects the meaning of a trip observation. Even if check 1 (above) passed, it is possible that trips are assigned to incorrect dates or hours, which would distort the ridership patterns while keeping the overall trip count the same.
 
@@ -310,7 +311,7 @@ The warehouse is implemented in my BigQuery project `seis-732-508001`. The curre
 
 ## a. Execution order
 
-Prerequisites before executing the workflow
+Prerequisites before executing the workflow:
 - Access to the Public Citi Bike source table `bigquery-public-data.new_york_citibike.citibike_trips`
 - Access to the BigQuery project `seis-732-508001`, with permissions to execute queries and create or replace datasets, tables, and views.
 - Availability of the SQL scripts in the project repository.
@@ -341,6 +342,8 @@ Prerequisites before executing the workflow
 10. [sql/04_acceptance.sql](../sql/04_acceptance.sql) (Full SQL)
 11. To be completed in P3.
 
+## c. Dependencies, object replacement, evidence preservation
+
 The source table must be accessible before Raw ingestion, and the Raw table must exist before curation. 
 
 The Raw snapshot is created using `CREATE SNAPSHOT TABLE IF NOT EXISTS` to preserve the initial input population for comparison, reproducibility, and recovery. Unlike the active Raw table, the snapshot is not replaced during subsequent runs. The active Raw table remains the input to the curation process.
@@ -351,3 +354,20 @@ The current implementation follows a full-replacement loading strategy. The Raw 
 
 Source and Raw row counts, profiling results, Curated row counts, and acceptance check results must be documented before subsequent runs replace the active warehouse objects. These results will provide a baseline for the same-input rerun and changed-input demonstrations in P3.
 
+## d. Current limitation and next step
+
+The sequential integer trip key is reproducible when the input population remains unchanged but may be reassigned when records are added or removed. This limits key stability across changed-input runs. However, the original composite identifier (bikeid + starttime) is preserved for source traceability.
+
+The next concrete step in P3 is to implement my Serving layer using the validated Curated dimensional model. Trip-volume measures will include all retained trip observations, while average trip-duration measures will exclude trips exceeding 24 hours. Serving results will be independently validated against Curated data.
+
+# 5. AI use
+
+I relied on AI (ChatGPT) to restructure my curation profiling to create a narrative (rather than querying the dataset in a seemingly arbitrary order). 
+
+I had AI reformat my lists into markdown tables. 
+
+For the curation and acceptance check SQL, I had AI generate initial versions and made tweaks to code according to my pipeline decisions. I read through the generated SQL and asked questions where I did not understand what purpose a line of code served, and poked AI to explain its decisions. 
+
+Whenever AI agreed with me on the interpretation of a finding, I played the devil's advocate and explored alternate scenarios to make sure I was as informed as possible about the decisions I made.
+
+I also had AI update my initial star schema to fit my revised dimensional model.
