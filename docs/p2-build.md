@@ -376,7 +376,7 @@ Therefore, the current Serving layer will focus on three analytical domains:
 
 All these questions can be derived from a single physical Serving aggregate table. This table will act as the analytical foundation designed for BI applications and analysts rather than direct consumption by business stakeholders. I will create logical views based on the Serving table that will be more accesible and useful for Citibike operational planning team, who is the primary audience for this project.
 
-## a. Serving objects
+## a. Serving objects: table
 
 ### i. **serving_ridership**
 
@@ -407,6 +407,59 @@ All these questions can be derived from a single physical Serving aggregate tabl
 All temporal attributes are derived from the trip start timestamp.
 
 Average trip duration is calculated by dividing total trip duration by duration count at the desired analytical grain. For this historical dataset, duration_count is the same as trip_count, since all curated trips have a non-null `trip_duration` value. But I included this measure to make the Serving table more resilient to any future data deliveries where the duration column might be null.
+
+## b. Serving objects: logical views
+
+All logical Serving views are derived from `serving_ridership`. Each view provides insight into a different dimension aligned with one or more analytical questions established in P0.
+
+These views are more appropriate for the Citi Bike operations planning team since they come 'pre-aggregated' at levels that are more easily understandable by non-technical stakeholders.
+
+The information contained in these logical views will parallel the visualizations created at the presentation layer.
+
+### i. **serving_monthly_ridership**
+
+| Attribute | Description |
+|---|---|
+| Object type | Logical view |
+| Grain | One row per calendar year and month combination for which at least one eligible trip was recorded. |
+| Purpose | Support analysis of monthly ridership trends, annual ridership volumes, and year-over-year changes in demand. |
+| Analytical questions | Q1 from P0 |
+
+### ii. **serving_seasonal_ridership**
+
+| Attribute | Description |
+|---|---|
+| Object type | Logical view |
+| Grain | One row per calendar year and season combination for which at least one eligible trip was recorded. |
+| Purpose | Support analysis of seasonal ridership patterns and changes in seasonal demand across years. |
+| Analytical questions | Q1 from P0 |
+
+### iii. **serving_weekday_weekend_ridership**
+
+| Attribute | Description |
+|---|---|
+| Object type | Logical view |
+| Grain | One row per calendar year, month, day type (weekday or weekend), and hour of day combination for which at least one eligible trip was recorded. |
+| Purpose | Support comparison of weekday and weekend ridership patterns using total trip counts and average daily trip counts to account for differences in the number of observed weekdays and weekend days. |
+| Analytical questions | Q1 from P0 |
+
+### iv. **serving_trip_duration**
+
+| Attribute | Description |
+|---|---|
+| Object type | Logical view |
+| Grain | One row per membership type, hour of day, and day type (weekday or weekend) combination for which at least one eligible trip was recorded. |
+| Purpose | Support analysis of average trip duration and variations in trip duration across membership types, times of day, and weekday versus weekend periods. |
+| Analytical questions | Q3 from P0 |
+
+### v. **serving_membership_trends**
+
+| Attribute | Description |
+|---|---|
+| Object type | Logical view |
+| Grain | One row per calendar year, month, and membership type combination for which at least one eligible trip was recorded. |
+| Purpose | Support analysis of historical ridership trends by membership type, including absolute trip volumes and the relative contribution of each membership type to overall ridership. |
+| Analytical questions | Q4 from P0 |
 
 # 6. Check one number
 # 7. Change one number and trace it
