@@ -84,7 +84,7 @@ I will also perform additional validation checks to identify potential data-qual
 
 These investigations will inform my final curation rules, with the goal of preserving as many valid trip records as possible while ensuring reliable trip-volume analysis.
 
-### 1. Investigating potential duplicate trips
+## 1. Investigating potential duplicate trips
 
 First, I investigated whether there were any patterns among the potentially duplicated trips to determine whether records should be excluded individually or resolved through a consistent curation rule.
 
@@ -98,11 +98,11 @@ Given the small number of affected records relative to the overall dataset, I co
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
 
-### 2. Validating timestamps and trip durations
+## 2. Validating timestamps and trip durations
 
 Next, I investigated the timestamp columns to ensure that trips have plausible durations and to identify any chronological inconsistencies.
 
-#### Timestamp completeness and chronology**
+### Timestamp completeness and chronology
 
 My initial profiling of the **53,108,721 Raw records** revealed:
 
@@ -117,7 +117,7 @@ Both timestamp columns are already stored as `DATETIME` in BigQuery. Even though
 
 The presence of 119 records where `stoptime` precedes `starttime` prompted me to further investigate the relationship between the recorded timestamps and the reported trip duration.
 
-#### Comparison of reported and calculated trip durations
+### Comparison of reported and calculated trip durations
 
 I compared the reported `tripduration` against the elapsed time calculated from `starttime` and `stoptime`.
 
@@ -142,7 +142,7 @@ Given these findings, I will retain the original `tripduration` as the basis for
 
 Now that the duration field for analysis is established, I then investigated the distribution of the reported trip durations to determine what additional rules might be needed.
 
-#### Reported trip duration distribution
+### Reported trip duration distribution
 
 Additional profiling revealed:
 
@@ -163,7 +163,7 @@ Given that 99 percent of recorded trips have a duration of approximately an hour
 
 The minimum duration of 60 seconds, on the other hand, is consistent with Citi Bike's documented practice of excluding trips shorter than 60 seconds. Additionally, no nonpositive durations were identified. Therefore, I will not introduce an additional minimum duration threshold for the current dataset.
 
-#### Considerations and final curation decisions
+## 3. Considerations and final curation decisions
 
 Based on these investigations, I determined that timestamp and duration inconsistencies do not necessarily invalidate the occurrence of a trip. Furthermore, the suitability of a record depends on the analytical question it is intended to support.
 
@@ -188,7 +188,7 @@ No records will be removed from Curated solely on the basis of these three flags
 
 [Curation SQL: 03_curate.sql](../sql/03_curate.sql)
 
-### 3. Evaluating additional source attributes
+## 4. Evaluating additional source attributes
 
 I also investigated the completeness and analytical relevance of additional source attributes.
 
@@ -197,7 +197,7 @@ Profiling revealed that `customer_plan` is entirely NULL across all 53,108,721 R
 Other partially populated attributes, including station information and demographic attributes, will be retained without imputing missing values or excluding records based on their completeness. Although some of these attributes are not required for the current analytical questions, they do support the additional analytical questions noted in p0.
 
 
-## Curated objects
+## 5. Curated objects
 
 I will implement the dimensional model in the Curated layer.
 
@@ -214,11 +214,11 @@ The Curated layer will preserve all distinct trip observations and their associa
 
 The Serving layer will apply measure-specific eligibility rules and provide audience-facing analytical outputs. In particular, trips exceeding 24 hours will remain available for trip-volume analysis but will be excluded from duration-based calculations.
 
-## Curated row grain
+## 6. Curated row grain
 
 One curated row represents one distinct Citibike trip observation, identified by warehouse-generated trip_id.
 
-## Curation rules
+## 7. Curation rules
 
 I created the rules below based on my p2 profiling and subsequent investigations. They are intended to support my primary analytical question: **How does Citi Bike trip volume vary across dates and times?**, as well as my secondary question concerning trip duration.
 
@@ -245,11 +245,11 @@ Based on these rules, the only expected reduction in row count between Raw and `
 
 *Note: future source deliveries could contain populated customer_plan values. I decided to omit this filed based on the current dataset - this is not a permanent assumption about the source.
 
-## Curated row count
+## 8. Curated row count
 
 53,108,709
 
-## Curation vs. Raw
+## 9. Curation vs. Raw
 
 The difference in row counts between Raw and Curated results from the resolution of duplicate composite identifiers.
 
@@ -257,7 +257,7 @@ Records with duration discrepancies, chronological inconsistencies and unusually
 
 No joins are performed when creating `curated_citibike_trips`. The dimensional model will be implemented using this deduplicated population and is expected to preserve the same trip-level grain and row count.
 
-## Field trace from P1
+## 10. Field trace from P1
 
 Field from p1: `starttime`
 
@@ -278,3 +278,19 @@ Field from p1: `starttime`
 Date and time dimension keys will be derived from `starttime` in the Curated fact view.
 
 **Planned audience output:** A dashboard showing trip volume by date, along with an hourly ridership distribution to identify peak usage periods. These outputs will use the dimensional model implemented in Curated, with trip volume calculated in Serving. All distinct trips, including those with data-quality flags, will contribute to trip-volume calculations.
+
+# 3. Run and interpret two acceptance checks
+
+Both project-specific risks I identified in P1 are still applicable to the implemented Curated model. I retained these risks but revised the planned checks to reflect the actual implementation.
+
+- **Risk 1: Missing or repeated trip identifiers (grain).** 
+
+- **Risk 2: Incorrect date/time aggregation (primary result).** 
+
+[Acceptance Checks SQL: 04_acceptance.sql](../sql/04_acceptance.sql)
+
+| Risk and affected result | Check code | Expected result and why | Observed result | Interpretation or action |
+|---|---|---|---|---|
+| **Risk 1: Missing or repeated trip identifiers.** Missing records, unresolved duplicates, or row multiplication during dimension joins could result in inaccurate trip volumes. | `05_acceptance_checks.sql` — Check 1: Trip grain and population reconciliation | The distinct Raw trip count, Curated row count, fact row count, distinct trip key count, and joined row count should all equal 53,108,709. Missing identifiers, repeated identifier groups, and unmatched dimension relationships should equal zero. These conditions verify that the implemented path preserves the intended trip-level grain. | Same as expected results | Acceptance check is successful |
+| **Risk 2: Incorrect date/time aggregation.** Incorrect temporal transformations or dimension joins could misrepresent ridership patterns across reporting periods. | `05_acceptance_checks.sql` — Check 2: Temporal aggregation accuracy | Trip counts calculated directly from `starttime` and through the dimensional model should match for every date-hour combination. Both calculations should account for 53,108,709 trips, with zero mismatched groups and zero total absolute difference. This verifies that the dimensional model preserves temporal aggregation accuracy. | Same as expected results | Acceptance check is successful |
+
