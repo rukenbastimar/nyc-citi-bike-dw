@@ -483,8 +483,6 @@ I added one additional logical view (vii) `serving_data_quality_summary` to supp
 
 ### vii. **serving_data_quality_summary**
 
-### serving_data_quality_summary
-
 | Attribute | Description |
 |---|---|
 | Object type | Logical view |
@@ -500,11 +498,29 @@ Note: As a logical view, the summary reflects the current state of the underlyin
 
 The selected number is average trip duration for subscribers during the 8 AM hour on weekdays, across all available years.
 
-This number as found in Serving is approximately 12.7 minutes.
+This number as found in Serving is approximately 12.68 minutes.
 
-The queries to find this number using Serving, Curated, and Raw can be found here:
+The queries run to calculate this number using Serving, Curated, and Raw can be found here:
 
 [sql/05_serving.sql](../sql/05_serving.sql#L399-L460) (Part 4)
+
+| Warehouse layer | Duration-eligible count | Average trip duration (minutes) | Rounded average (minutes) |
+|---|---:|---:|---:|
+| Raw (additional reference) | 3,763,738 | 12.679369167035544 | 12.68 |
+| Curated (expected) | 3,763,738 | 12.679369167035540 | 12.68 |
+| Serving (observed) | 3,763,738 | 12.679369167035537 | 12.68 |
+
+**Validation result: PASS**
+
+The results show that the expected and observed average trip durations agree within
+floating-point precision, and the duration-eligible counts match exactly across all three layers. The negligible differences in average trip duration are attributable to floating-point arithmetic and differences in calculation methods.
+
+This comparison checks whether the Serving layer correctly applies the duration-specific eligibility rule and aggregates trip duration measures for subscribers starting trips during the 8 AM hour on weekdays.
+
+The additional comparison against Raw provides evidence that the population size and average trip duration for the selected dimensional combination were preserved throughout curation andsubsequent aggregation.
+
+No unexpected discrepancies were identified and no corrective
+action is necessary at this time.
 
 # 7. Change one number and trace it
 # 8. AI use
