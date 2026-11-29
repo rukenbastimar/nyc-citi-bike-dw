@@ -494,7 +494,17 @@ I added one additional logical view (vii) `serving_data_quality_summary` to supp
 | Purpose | Provide a consolidated summary of data ingestion, deduplication, analytical eligibility, record retention, aggregation efficiency, and cross-layer reconciliation. |
 | Analytical questions | Not directly associated with the analytical questions from P0. Supports warehouse validation and data quality monitoring. |
 
+Note: As a logical view, the summary reflects the current state of the underlying warehouse objects rather than preserving historical pipeline execution statistics. 
+
 # 6. Check one number: average trip duration
+
+The selected number is average trip duration for subscribers during the 8 AM hour on weekdays, across all available years.
+
+This number as found in Serving is approximately 12.7 minutes.
+
+The queries to find this number using Serving, Curated, and Raw can be found here:
+
+[sql/05_serving.sql](../sql/05_serving.sql#L399-L460) (Part 4)
 
 # 7. Change one number and trace it
 # 8. AI use

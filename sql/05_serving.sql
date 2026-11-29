@@ -273,4 +273,188 @@ SELECT
 FROM
   monthly_membership;
 
--- 4. Check one number: average trip duration
+-- summarize data quality
+-- Grain: One row representing the current state of the warehouse.
+-- Quality flags do not necessarily indicate record exclusion.
+
+CREATE OR REPLACE VIEW `seis-732-508001.serving.serving_data_quality_summary`
+AS
+WITH
+  raw_summary AS (
+    SELECT
+      COUNT(*) AS raw_observation_count
+    FROM
+      `seis-732-508001.raw.raw_citibike_trips`
+  ),
+  duplicate_summary AS (
+    SELECT
+      COUNT(*) AS duplicate_key_count,
+      COALESCE(SUM(record_count), 0) AS observations_with_duplicate_keys,
+      COALESCE(SUM(record_count - 1), 0) AS redundant_duplicate_count
+    FROM
+      (
+        SELECT
+          bikeid,
+          starttime,
+          COUNT(*) AS record_count
+        FROM
+          `seis-732-508001.raw.raw_citibike_trips`
+        WHERE
+          bikeid IS NOT NULL
+          AND starttime IS NOT NULL
+        GROUP BY
+          bikeid,
+          starttime
+        HAVING
+          COUNT(*) > 1
+      )
+  ),
+  curated_summary AS (
+    SELECT
+      COUNT(*) AS curated_trip_count,
+      COUNTIF(tripduration > 86400) AS curated_over_24h_count,
+      COUNTIF(tripduration IS NULL) AS missing_duration_count,
+      COUNTIF(tripduration <= 0) AS nonpositive_duration_count,
+      COUNTIF(tripduration BETWEEN 1 AND 86400)
+        AS curated_duration_eligible_count
+    FROM
+      `seis-732-508001.curated.fact_trip`
+  ),
+  serving_summary AS (
+    SELECT
+      COUNT(*) AS serving_row_count,
+      SUM(trip_count) AS serving_trip_count,
+      SUM(duration_count) AS serving_duration_eligible_count,
+      SUM(over_24h_count) AS serving_over_24h_count
+    FROM
+      `seis-732-508001.serving.serving_ridership`
+  )
+SELECT
+  -- Raw observations
+  r.raw_observation_count,
+
+  -- Duplicate observations
+  d.duplicate_key_count,
+  d.observations_with_duplicate_keys,
+  d.redundant_duplicate_count,
+
+  -- Curated population
+  c.curated_trip_count,
+  r.raw_observation_count - c.curated_trip_count
+    AS raw_curated_count_difference,
+
+  -- Duration quality
+  c.curated_over_24h_count,
+  c.missing_duration_count,
+  c.nonpositive_duration_count,
+  c.curated_duration_eligible_count,
+
+  -- Serving population
+  s.serving_row_count,
+  s.serving_trip_count,
+  s.serving_duration_eligible_count,
+  s.serving_over_24h_count,
+  s.serving_trip_count - s.serving_duration_eligible_count
+    AS serving_duration_ineligible_count,
+
+  -- Record retention
+  SAFE_DIVIDE(
+    c.curated_trip_count,
+    r.raw_observation_count)
+    * 100 AS curated_retention_pct,
+
+  -- Aggregation efficiency
+  (
+    1 - SAFE_DIVIDE(
+      s.serving_row_count,
+      c.curated_trip_count))
+    * 100 AS serving_row_reduction_pct,
+
+  -- Cross-layer reconciliation
+  s.serving_trip_count - c.curated_trip_count
+    AS trip_count_difference,
+  s.serving_duration_eligible_count
+    - c.curated_duration_eligible_count
+    AS duration_eligible_count_difference,
+  s.serving_over_24h_count - c.curated_over_24h_count
+    AS over_24h_count_difference,
+  CASE
+    WHEN
+      s.serving_trip_count = c.curated_trip_count
+      AND s.serving_duration_eligible_count
+        = c.curated_duration_eligible_count
+      AND s.serving_over_24h_count = c.curated_over_24h_count
+      THEN 'PASS'
+    ELSE 'FAIL'
+    END AS reconciliation_status
+FROM
+  raw_summary AS r
+CROSS JOIN
+  duplicate_summary AS d
+CROSS JOIN
+  curated_summary AS c
+CROSS JOIN
+  serving_summary AS s;
+
+-- 4. Check one number: average trip duration for subscribers 
+-- during 8 am on weekdays (across all years)
+
+-- Serving query
+
+SELECT duration_eligible_trips,
+  avg_trip_duration_minutes
+FROM seis-732-508001.serving.serving_trip_duration
+WHERE
+  membership_type = 'Subscriber'
+  AND hour = 8
+  AND day_type = 'Weekday';
+
+/* results: 
+duration_eligible_trips: 3,763,738
+avg_trip_duration_minutes: 12.679369167035537 
+~ 12.68 minutes */
+
+-- Curated query 
+
+SELECT COUNT(*) AS duration_eligible_trips,
+  AVG(f.tripduration) / 60 AS expected_avg_trip_duration_minutes
+FROM seis-732-508001.curated.fact_trip f
+JOIN seis-732-508001.curated.dim_date d
+  ON f.start_date_key = d.date_key
+JOIN seis-732-508001.curated.dim_time t
+  ON f.start_time_key = t.time_key
+JOIN seis-732-508001.curated.dim_membership m
+  ON f.membership_key = m.membership_key
+WHERE
+  m.membership_type = 'Subscriber'
+  AND t.hour = 8
+  AND d.is_weekend = FALSE
+  -- added following condition since Serving duration measure excludes durations longer than a day
+  AND f.tripduration BETWEEN 1 AND 86400;
+
+/* results: 
+duration_eligible_trips: 3,763,738
+avg_trip_duration_minutes: 12.67936916703554
+~ 12.68 minutes
+
+There is a negligible difference between the two measures that
+is attributed to the different ways they are calculated.
+*/
+
+-- Raw query
+
+SELECT
+  COUNT(*) AS duration_eligible_observations,
+  AVG(tripduration) / 60 AS raw_avg_trip_duration_minutes
+FROM
+  `seis-732-508001.raw.raw_citibike_trips`
+WHERE
+  usertype = 'Subscriber'
+  AND EXTRACT(HOUR FROM starttime) = 8
+  AND EXTRACT(DAYOFWEEK FROM starttime) BETWEEN 2 AND 6
+  AND tripduration BETWEEN 1 AND 86400;
+
+/* results: 
+duration_eligible_observations: 3,763,738
+avg_trip_duration_minutes: 12.679369167035544
+~ 12.68 minutes */
