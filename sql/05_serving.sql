@@ -484,4 +484,100 @@ CLONE
   ORDER BY RAND() 
   LIMIT 1;
 
-  
+  -- The row selected:
+
+  /*
+tripduration: 796
+starttime: 2017-09-05T11:11:51
+stoptime: 2017-09-05T11:25:08
+start_station_id: 368
+start_station_name: Carmine St & 6 Ave
+start_station_latitude: 40.73038599
+start_station_longitude: -74.00214988
+end_station_id: 491
+end_station_name: E 24 St & Park Ave S
+end_station_latitude: 40.74096374
+end_station_longitude: -73.98602213
+bikeid: 25516
+usertype: Subscriber
+birth_year: 1983
+gender: female
+customer_plan: [empty string]
+*/
+
+-- Step 4: Update the test table with the changed value for the selected test row
+
+UPDATE `seis-732-508001.raw.raw_citibike_trips_test`
+SET starttime = '2017-01-05T11:11:51' -- should update the season from fall to winter
+WHERE bikeid = 25516 AND
+starttime = '2017-09-05T11:11:51' AND
+-- at this point, the bikeid and starttime should be a unique identifier, 
+-- but I added one additional condition to ensure that only this record is updated.
+tripduration = 796;
+
+-- Result from BigQuery: This statement modified 1 row in raw_citibike_trips_test
+
+-- Step 5: Run the pipeline again, replacing the original table with the test table.
+-- To do so, go to 03_curate.sql run Step 2 through Step 4 (end of file).
+-- REPLACE FROM `[YOUR_PROJECT_ID].raw.raw_citibike_trips` with
+-- FROM `[YOUR_PROJECT_ID].raw.raw_citibike_trips_test`.
+-- Keep everything else unchanged.
+
+-- Once all curation jobs are successful, you may proceed with the serving queries. 
+-- To rebuild the Serving layer, run 05_serving.sql (this file) Steps 1 and 2.
+-- Then, it is sufficient to create only the serving_seasonal_ridership view for testing.
+
+-- Step 6: Compare the Serving outputs
+
+WITH
+  original AS (
+    SELECT
+      year,
+      season,
+      SUM(trip_count) AS total_trips
+    FROM
+      `seis-732-508001.serving.serving_ridership_baseline`
+    WHERE year = 2017
+    GROUP BY year, season
+  ),
+  modified AS (
+    SELECT
+      year,
+      season,
+      total_trips
+    FROM
+      `seis-732-508001.serving.serving_seasonal_ridership`
+    WHERE year = 2017
+  )
+SELECT
+  o.year,
+  o.season,
+  o.total_trips AS before_update,
+  m.total_trips AS after_update,
+  m.total_trips - o.total_trips AS difference
+FROM original AS o
+JOIN modified AS m
+  ON
+    o.year = m.year
+    AND o.season = m.season
+ORDER BY
+  CASE o.season
+    WHEN 'Winter' THEN 1
+    WHEN 'Spring' THEN 2
+    WHEN 'Summer' THEN 3
+    WHEN 'Fall' THEN 4
+    END;
+
+/* results:
+year	season	before_update	after_update	difference
+2017	Winter	889967         	889968	            1
+2017	Spring	2838672     	2838672	            0
+2017	Summer	5283691	        5283691	            0
+2017	Fall	5106339	        5106338	            -1
+
+The results show the impact of the update on seasonal ridership data.
+As expected, the update has affected the winter season data, 
+increasing the total trips by 1, and decreasing the fall season data by 1.
+*/
+
+
