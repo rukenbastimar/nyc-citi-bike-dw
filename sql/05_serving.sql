@@ -134,6 +134,27 @@ SELECT
   month_name,
   season,
   day_of_week,
+
+  CASE day_of_week
+    WHEN 'Monday' THEN 1
+    WHEN 'Tuesday' THEN 2
+    WHEN 'Wednesday' THEN 3
+    WHEN 'Thursday' THEN 4
+    WHEN 'Friday' THEN 5
+    WHEN 'Saturday' THEN 6
+    WHEN 'Sunday' THEN 7
+END AS day_sort,
+
+CASE day_of_week
+    WHEN 'Monday' THEN 'M'
+    WHEN 'Tuesday' THEN 'T'
+    WHEN 'Wednesday' THEN 'W'
+    WHEN 'Thursday' THEN 'TH'
+    WHEN 'Friday' THEN 'F'
+    WHEN 'Saturday' THEN 'SA'
+    WHEN 'Sunday' THEN 'SU'
+END AS day_short,
+
   is_weekend,
   hour,
   time_of_day,
