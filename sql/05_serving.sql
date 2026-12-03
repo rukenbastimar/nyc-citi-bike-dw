@@ -8,6 +8,10 @@
 CREATE SCHEMA IF NOT EXISTS
   `seis-732-508001.serving`;
 
+
+
+
+
 -- 2. Create the serving table for ridership analytics.
 -- Grain: One row per calendar date, hour of day, and membership
 -- type combination for which at least one eligible trip was recorded.
@@ -72,12 +76,16 @@ LEFT JOIN
   ON f.membership_key = m.membership_key
 GROUP BY ALL;
  
+
+
+
+
 -- 3. Create the logical views for ridership analytics.
 -- The views below depend on the serving table created above,
 -- but can be executed independently of one another once the physical
 -- table is populated.
 
--- monthly and annual ridership
+-- 3a: monthly and annual ridership
 -- Grain: One row per calendar year and month.
 
 CREATE OR REPLACE VIEW `seis-732-508001.serving.serving_monthly_ridership`
@@ -95,7 +103,9 @@ GROUP BY
   month,
   month_name;
 
--- seasonal ridership 
+
+
+-- 3b: seasonal ridership 
 -- Grain: One row per calendar year and season.
 
 CREATE OR REPLACE VIEW `seis-732-508001.serving.serving_seasonal_ridership`
@@ -110,7 +120,9 @@ GROUP BY
   year,
   season;
 
--- daily and hourly ridership
+
+
+-- 3c: daily and hourly ridership
 -- Grain: One row per calendar date and hour of day.
 
 CREATE OR REPLACE VIEW `seis-732-508001.serving.serving_daily_hourly_ridership`
@@ -130,7 +142,9 @@ FROM
   `seis-732-508001.serving.serving_ridership`
 GROUP BY ALL;
 
--- weekday and weekend ridership
+
+
+-- 3d: weekday and weekend ridership
 -- Grain: One row per calendar year, month, day type, and hour.
 -- Average daily trips account for differences in the number
 -- of observed weekdays and weekend days.
@@ -190,7 +204,9 @@ JOIN
     AND h.month = d.month
     AND h.is_weekend IS NOT DISTINCT FROM d.is_weekend;
 
--- average trip duration
+
+
+-- 3e: average trip duration
 -- Grain: One row per membership type, hour of day, and day type.
 -- Average duration is calculated from additive measures
 -- to avoid averaging previously aggregated averages.
@@ -234,7 +250,9 @@ FROM
   `seis-732-508001.serving.serving_ridership`
 GROUP BY ALL;
 
--- historical membership usage
+
+
+-- 3f: historical membership usage
 -- Grain: One row per calendar year, month, and membership type.
 -- Membership trip share represents the proportion of monthly
 -- trips attributed to each membership category.
@@ -273,7 +291,9 @@ SELECT
 FROM
   monthly_membership;
 
--- summarize data quality
+
+
+-- 3g: summarize data quality
 -- Grain: One row representing the current state of the warehouse.
 -- Quality flags do not necessarily indicate record exclusion.
 
@@ -396,10 +416,14 @@ CROSS JOIN
 CROSS JOIN
   serving_summary AS s;
 
+
+
+
+
 -- 4. Check one number: average trip duration for subscribers 
 -- during 8 am on weekdays (across all years)
 
--- Serving query
+-- 4a: Serving query
 
 SELECT duration_eligible_trips,
   avg_trip_duration_minutes
@@ -414,7 +438,9 @@ duration_eligible_trips: 3,763,738
 avg_trip_duration_minutes: 12.679369167035537 
 ~ 12.68 minutes */
 
--- Curated query 
+
+
+-- 4b: Curated query 
 
 SELECT COUNT(*) AS duration_eligible_trips,
   AVG(f.tripduration) / 60 AS expected_avg_trip_duration_minutes
@@ -441,7 +467,9 @@ There is a negligible difference between the two measures that
 is attributed to the different ways they are calculated.
 */
 
--- Raw query
+
+
+-- 4c: Raw query
 
 SELECT
   COUNT(*) AS duration_eligible_observations,
@@ -459,9 +487,13 @@ duration_eligible_observations: 3,763,738
 avg_trip_duration_minutes: 12.679369167035544
 ~ 12.68 minutes */
 
+
+
+
+
 -- 5. Change one number and trace it
 
--- Step 1: Create a snapshot of the original Serving output for
+-- 5a: Create a snapshot of the original Serving output for
 -- reproducibility and changed-input rerun test.
 
 CREATE SNAPSHOT TABLE
@@ -469,7 +501,9 @@ CREATE SNAPSHOT TABLE
 CLONE
   `seis-732-508001.serving.serving_ridership`;
 
-  -- Step 2: Create a writable clone of the input table
+
+
+  -- 5b: Create a writable clone of the input table
   -- The original Raw table remains unchanged
 
 CREATE TABLE
@@ -477,7 +511,9 @@ CREATE TABLE
 CLONE
   `seis-732-508001.raw.raw_citibike_trips`;
 
-  -- Step 3: Select a random row from the test table
+
+
+  -- 5c: Select a random row from the test table
 
   SELECT * 
   FROM `seis-732-508001.raw.raw_citibike_trips_test`
@@ -505,7 +541,9 @@ gender: female
 customer_plan: [empty string]
 */
 
--- Step 4: Update the test table with the changed value for the selected test row
+
+
+-- 5d: Update the test table with the changed value for the selected test row
 
 UPDATE `seis-732-508001.raw.raw_citibike_trips_test`
 SET starttime = '2017-01-05T11:11:51' -- should update the season from fall to winter
@@ -517,7 +555,9 @@ tripduration = 796;
 
 -- Result from BigQuery: This statement modified 1 row in raw_citibike_trips_test
 
--- Step 5: Run the pipeline again, replacing the original table with the test table.
+
+
+-- 5e: Run the pipeline again, replacing the original table with the test table.
 -- To do so, go to 03_curate.sql run Step 2 through Step 4 (end of file).
 -- REPLACE FROM `[YOUR_PROJECT_ID].raw.raw_citibike_trips` with
 -- FROM `[YOUR_PROJECT_ID].raw.raw_citibike_trips_test`.
@@ -527,7 +567,9 @@ tripduration = 796;
 -- To rebuild the Serving layer, run 05_serving.sql (this file) Steps 1 and 2.
 -- Then, it is sufficient to create only the serving_seasonal_ridership view for testing.
 
--- Step 6: Compare the Serving outputs
+
+
+-- 5f: Compare the Serving outputs
 
 WITH
   original AS (
@@ -579,5 +621,73 @@ The results show the impact of the update on seasonal ridership data.
 As expected, the update has affected the winter season data, 
 increasing the total trips by 1, and decreasing the fall season data by 1.
 */
+
+
+
+-- 5g: Inspect the modified Curated record
+
+SELECT
+  trip_key,
+  bikeid,
+  starttime,
+  stoptime,
+  tripduration,
+  calculated_duration_seconds,
+  duration_difference_seconds,
+  duration_review_flag,
+  chronology_review_flag,
+  long_duration_review_flag
+FROM
+  `seis-732-508001.curated.curated_citibike_trips`
+WHERE
+  bikeid = 25516
+  AND tripduration = 796
+  AND starttime IN (
+    '2017-01-05T11:11:51',
+    '2017-09-05T11:11:51');
+
+/* results:
+
+trip_key: 41312640	
+bikeid: 25516
+starttime: 2017-01-05T11:11:51
+stoptime: 2017-09-05T11:25:08
+tripduration: 796
+calculated_duration_seconds: 20995997.0
+duration_difference_seconds: -20995201.0
+duration_review_flag: true
+chronology_review_flag: false
+long_duration_review_flag: false
+
+The results show that starttime was successfully updated for the selected 
+record and that the record has been flagged for duration, since
+the calculated duration is significantly different from the reported
+trip duration as a result of changing the month from September to January
+of the same year. The long_duration_review_flag is false because the calculation
+is based on the tripduration column, which has not been updated.
+
+One additional consideration: since changing starttime can change the record's
+position in the dataset (trip_key is generated based on the order of bikeid and starttime),
+the modified record and potentially several others may have a different
+trip_key than the original. 
+
+Although regenerating trip_key values poses no practical risk within
+the scope of this project, future implementations could improve key stability
+by using persistent surrogate keys.
+*/
+
+
+
+-- 5h: Restore the original value in the Raw test table
+-- Update starttime from January back to September
+
+UPDATE `seis-732-508001.raw.raw_citibike_trips_test`
+SET starttime = '2017-09-05T11:11:51'
+WHERE bikeid = 25516
+  AND starttime = '2017-01-05T11:11:51'
+  AND tripduration = 796;
+
+-- BigQuery result: This statement modified 1 row in raw_citibike_trips_test.
+
 
 
