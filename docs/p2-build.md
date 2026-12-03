@@ -370,7 +370,7 @@ Given the scope and timeline of the current model, I decided to defer station-le
 
 Therefore, the current Serving layer will focus on three analytical domains:
 
-1. Histroical ridership trends
+1. Historical ridership trends
 2. Trip duration patterns
 3. Membership usage patterns
 
@@ -617,7 +617,7 @@ Since `trip_key` is generated based on the order of bikeid and starttime, modify
 
 I documented the SQL queries, execution instructions, and detailed results in Step 5 of `05_serving.sql`.
 
-11. [sql/05_serving.sql](../sql/05_serving.sql) (Step 5)
+[sql/05_serving.sql](../sql/05_serving.sql) (Step 5)
 
 # 8. AI use
 
