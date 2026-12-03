@@ -458,3 +458,30 @@ WHERE
 duration_eligible_observations: 3,763,738
 avg_trip_duration_minutes: 12.679369167035544
 ~ 12.68 minutes */
+
+-- 5. Change one number and trace it
+
+-- Step 1: Create a snapshot of the original Serving output for
+-- reproducibility and changed-input rerun test.
+
+CREATE SNAPSHOT TABLE
+  `seis-732-508001.serving.serving_ridership_baseline`
+CLONE
+  `seis-732-508001.serving.serving_ridership`;
+
+  -- Step 2: Create a writable clone of the input table
+  -- The original Raw table remains unchanged
+
+CREATE TABLE
+  `seis-732-508001.raw.raw_citibike_trips_test`
+CLONE
+  `seis-732-508001.raw.raw_citibike_trips`;
+
+  -- Step 3: Select a random row from the test table
+
+  SELECT * 
+  FROM `seis-732-508001.raw.raw_citibike_trips_test`
+  ORDER BY RAND() 
+  LIMIT 1;
+
+  

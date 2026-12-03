@@ -523,6 +523,21 @@ No unexpected discrepancies were identified and no corrective
 action is necessary at this time.
 
 # 7. Change one number and trace it
+
+For this step, I will change one trip's starttime to fall on a different season (same year), and want to confirm that the serving_seasonal_ridership view in Serving will have one less count for season A and one more count for season B after the re-run with changed input.
+
+## 1. Create a snapshot of the Serving output
+
+First, I need a baseline to compare the changed input re-run output against, so I will create a snapshot of the Serving table.
+
+
+
+
+## 2. Select a random Raw record to change
+
+
+
+
 # 8. AI use
 
 I relied on AI (ChatGPT) to restructure my curation profiling to create a narrative (rather than querying the dataset in a seemingly arbitrary order). 

@@ -4,13 +4,16 @@
 
 This project explores historical NYC Citi Bike ridership data using Google BigQuery, with the goal of developing a dimensional data warehouse and a Tableau dashboard. The proposed dashboard will help identify ridership trends, station demand, trip duration patterns and differences in usage between membership groups.
 
+## P3 files
+
+- [Serving SQL](sql/05_serving.sql) - Serving build, check one number, pipeline rerun with same and changed input
+
 ## P2 files
 
 - [P2 Build](docs/p2-build.md) - Curated and Serving Build
 - [Ingest SQL](sql/02_ingest.sql) - Source-to-Raw 
 - [Curate SQL](sql/03_curate.sql) - Curated transformations, dimensional model build
 - [Acceptance SQL](sql/04_acceptance.sql) - Acceptance checks
-- [Serving SQL](sql/05_serving.sql) - Serving build, check one number, pipeline rerun with same and changed input
 
 ## P1 Files
 
