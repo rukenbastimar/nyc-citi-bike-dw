@@ -2,7 +2,13 @@
 
 ## Project Overview
 
-This project explores historical NYC Citi Bike ridership data using Google BigQuery, with the goal of developing a dimensional data warehouse and a Tableau dashboard. The proposed dashboard will help identify ridership trends, station demand, trip duration patterns and differences in usage between membership groups.
+This project develops a dimensional data warehouse in Google BigQuery using publicly available NYC Citi Bike trip data from 2013–2018. The warehouse follows a three-layer architecture (Raw, Curated, and Serving) to transform historical trip observations into analysis-ready ridership data.
+
+The pipeline addresses duplicate records, validates trip durations, and flags potential data quality issues while preserving usable trip information. The Curated layer implements a star schema, while the Serving layer provides aggregated data and analytical views designed for reporting in Power BI.
+
+The primary audience is the Citi Bike operations planning team. The warehouse supports analysis of seasonal and temporal ridership patterns, weekday and weekend demand, trip duration patterns, and differences in usage between membership groups. These insights can help inform operational planning and identify historical patterns in bike usage.
+
+The project also demonstrates data quality monitoring, cross-layer reconciliation, reproducibility, and the controlled propagation of input changes through the warehouse.
 
 ## P3 files
 
