@@ -565,7 +565,7 @@ tripduration = 796;
 
 -- Once all curation jobs are successful, you may proceed with the serving queries. 
 -- To rebuild the Serving layer, run 05_serving.sql (this file) Steps 1 and 2.
--- Then, it is sufficient to create only the serving_seasonal_ridership view for testing.
+-- Then, it is sufficient to create only the serving_seasonal_ridership view (3b) for testing.
 
 
 
@@ -663,7 +663,8 @@ The results show that starttime was successfully updated for the selected
 record and that the record has been flagged for duration, since
 the calculated duration is significantly different from the reported
 trip duration as a result of changing the month from September to January
-of the same year. The long_duration_review_flag is false because the calculation
+of the same year (seen above in calculated_duration_seconds). 
+The long_duration_review_flag is false because the calculation
 is based on the tripduration column, which has not been updated.
 
 One additional consideration: since changing starttime can change the record's
@@ -691,3 +692,37 @@ WHERE bikeid = 25516
 
 
 
+-- 5i: Rerun the downstream pipeline
+-- Keep the curated SQL pointed at the Raw test table for now
+
+-- Rerun 03_curate.sql Steps
+-- Run Steps 2-4 in 03_curate.sql
+--      REPLACE FROM `[YOUR_PROJECT_ID].raw.raw_citibike_trips` with
+--      FROM `[YOUR_PROJECT_ID].raw.raw_citibike_trips_test` (same as initial rerun above)
+-- Keep everything else unchanged.
+
+-- Next, run 05_serving.sql (this file) Steps 1 and 2.
+-- Then, it is sufficient to create only the serving_seasonal_ridership view (3b) for testing.
+
+-- Next, run query 5g again, this time to check the restored data.
+
+/* results:
+
+trip_key:	41313729
+bikeid:	25516
+starttime:	2017-09-05T11:11:51
+stoptime:	2017-09-05T11:25:08
+tripduration:	796
+calculated_duration_seconds:	797.0
+duration_difference_seconds:	-1.0
+duration_review_flag:	false
+chronology_review_flag:	false
+long_duration_review_flag:	false
+
+As expected, the trip_key is different from the original value, 
+indicating that the change in starttime has affected the record's position
+in the dataset.
+
+More relevantly, the restored data shows that the duration_review_flag is now false, 
+indicating that the calculated duration is consistent with the reported trip duration.
+The starttime has also been restored to its original value.
