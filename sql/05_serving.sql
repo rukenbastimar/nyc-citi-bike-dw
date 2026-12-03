@@ -3,7 +3,7 @@
 -- Instructions: Replace 'seis-732-508001' with your project ID.
 -- Run after acceptance checks.
 
--- 1. Create the Serving dataset for analytical consumption.
+-- STEP 1: Create the Serving dataset for analytical consumption.
 
 CREATE SCHEMA IF NOT EXISTS
   `seis-732-508001.serving`;
@@ -12,7 +12,7 @@ CREATE SCHEMA IF NOT EXISTS
 
 
 
--- 2. Create the serving table for ridership analytics.
+-- STEP 2: Create the serving table for ridership analytics.
 -- Grain: One row per calendar date, hour of day, and membership
 -- type combination for which at least one eligible trip was recorded.
 -- All temporal attributes are based on the trip start timestamp.
@@ -80,7 +80,7 @@ GROUP BY ALL;
 
 
 
--- 3. Create the logical views for ridership analytics.
+-- STEP 3: Create the logical views for ridership analytics.
 -- The views below depend on the serving table created above,
 -- but can be executed independently of one another once the physical
 -- table is populated.
@@ -105,7 +105,7 @@ GROUP BY
 
 
 
--- 3b: seasonal ridership 
+-- STEP 3b: seasonal ridership 
 -- Grain: One row per calendar year and season.
 
 CREATE OR REPLACE VIEW `seis-732-508001.serving.serving_seasonal_ridership`
@@ -122,7 +122,7 @@ GROUP BY
 
 
 
--- 3c: daily and hourly ridership
+-- STEP 3c: daily and hourly ridership
 -- Grain: One row per calendar date and hour of day.
 
 CREATE OR REPLACE VIEW `seis-732-508001.serving.serving_daily_hourly_ridership`
@@ -144,7 +144,7 @@ GROUP BY ALL;
 
 
 
--- 3d: weekday and weekend ridership
+-- STEP 3d: weekday and weekend ridership
 -- Grain: One row per calendar year, month, day type, and hour.
 -- Average daily trips account for differences in the number
 -- of observed weekdays and weekend days.
@@ -206,7 +206,7 @@ JOIN
 
 
 
--- 3e: average trip duration
+-- STEP 3e: average trip duration
 -- Grain: One row per membership type, hour of day, and day type.
 -- Average duration is calculated from additive measures
 -- to avoid averaging previously aggregated averages.
@@ -252,7 +252,7 @@ GROUP BY ALL;
 
 
 
--- 3f: historical membership usage
+-- STEP 3f: historical membership usage
 -- Grain: One row per calendar year, month, and membership type.
 -- Membership trip share represents the proportion of monthly
 -- trips attributed to each membership category.
@@ -293,7 +293,7 @@ FROM
 
 
 
--- 3g: summarize data quality
+-- STEP 3g: summarize data quality
 -- Grain: One row representing the current state of the warehouse.
 -- Quality flags do not necessarily indicate record exclusion.
 
@@ -420,10 +420,10 @@ CROSS JOIN
 
 
 
--- 4. Check one number: average trip duration for subscribers 
+-- STEP 4: Check one number: average trip duration for subscribers 
 -- during 8 am on weekdays (across all years)
 
--- 4a: Serving query
+-- STEP4a: Serving query
 
 SELECT duration_eligible_trips,
   avg_trip_duration_minutes
@@ -440,7 +440,7 @@ avg_trip_duration_minutes: 12.679369167035537
 
 
 
--- 4b: Curated query 
+-- STEP 4b: Curated query 
 
 SELECT COUNT(*) AS duration_eligible_trips,
   AVG(f.tripduration) / 60 AS expected_avg_trip_duration_minutes
@@ -469,7 +469,7 @@ is attributed to the different ways they are calculated.
 
 
 
--- 4c: Raw query
+-- STEP 4c: Raw query
 
 SELECT
   COUNT(*) AS duration_eligible_observations,
@@ -491,9 +491,9 @@ avg_trip_duration_minutes: 12.679369167035544
 
 
 
--- 5. Change one number and trace it
+-- STEP 5: Change one number and trace it
 
--- 5a: Create a snapshot of the original Serving output for
+-- STEP 5a: Create a snapshot of the original Serving output for
 -- reproducibility and changed-input rerun test.
 
 CREATE SNAPSHOT TABLE
@@ -503,7 +503,7 @@ CLONE
 
 
 
-  -- 5b: Create a writable clone of the input table
+  -- STEP 5b: Create a writable clone of the input table
   -- The original Raw table remains unchanged
 
 CREATE TABLE
@@ -513,7 +513,7 @@ CLONE
 
 
 
-  -- 5c: Select a random row from the test table
+  -- STEP 5c: Select a random row from the test table
 
   SELECT * 
   FROM `seis-732-508001.raw.raw_citibike_trips_test`
@@ -543,7 +543,7 @@ customer_plan: [empty string]
 
 
 
--- 5d: Update the test table with the changed value for the selected test row
+-- STEP 5d: Update the test table with the changed value for the selected test row
 
 UPDATE `seis-732-508001.raw.raw_citibike_trips_test`
 SET starttime = '2017-01-05T11:11:51' -- should update the season from fall to winter
@@ -557,7 +557,7 @@ tripduration = 796;
 
 
 
--- 5e: Run the pipeline again, replacing the original table with the test table.
+-- STEP 5e: Run the pipeline again, replacing the original table with the test table.
 -- To do so, go to 03_curate.sql run Step 2 through Step 4 (end of file).
 -- REPLACE FROM `[YOUR_PROJECT_ID].raw.raw_citibike_trips` with
 -- FROM `[YOUR_PROJECT_ID].raw.raw_citibike_trips_test`.
@@ -569,7 +569,7 @@ tripduration = 796;
 
 
 
--- 5f: Compare the Serving outputs
+-- STEP 5f: Compare the Serving outputs
 
 WITH
   original AS (
@@ -624,7 +624,7 @@ increasing the total trips by 1, and decreasing the fall season data by 1.
 
 
 
--- 5g: Inspect the modified Curated record
+-- STEP 5g: Inspect the modified Curated record
 
 SELECT
   trip_key,
@@ -679,7 +679,7 @@ by using persistent surrogate keys.
 
 
 
--- 5h: Restore the original value in the Raw test table
+-- STEP 5h: Restore the original value in the Raw test table
 -- Update starttime from January back to September
 
 UPDATE `seis-732-508001.raw.raw_citibike_trips_test`
@@ -729,7 +729,7 @@ The starttime has also been restored to its original value.
 */
 
 
--- 5j: Compare restored Serving to original Serving output
+-- STEP 5j: Compare restored Serving to original Serving output
 -- Verify that all rows and values have been restored.
 
 WITH
@@ -772,7 +772,7 @@ pipeline restored the original Serving output.
 
 
 
--- 5k: Final housekeeping
+-- STEP 5k: Final housekeeping
 
 -- After testing is complete, ensure that 03_curate.sql references
 -- the original Raw table rather than the Raw test table.

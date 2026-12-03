@@ -312,9 +312,10 @@ The warehouse is implemented in my BigQuery project `seis-732-508001`. The curre
 ## a. Execution order
 
 Prerequisites before executing the workflow:
-- Access to the Public Citi Bike source table `bigquery-public-data.new_york_citibike.citibike_trips`
-- Access to the BigQuery project `seis-732-508001`, with permissions to execute queries and create or replace datasets, tables, and views.
-- Availability of the SQL scripts in the project repository.
+- Access to the project repository containing the SQL scripts, documentation, and execution instructions.
+- Access to the Public Citi Bike source table `bigquery-public-data.new_york_citibike.citibike_trips`.
+- Read-only access to the relevant datasets in the original BigQuery project `seis-732-508001` to inspect, query, and validate the existing warehouse implementation.
+- Access to an independent BigQuery project with permissions to execute queries and create, modify, and replace datasets, tables, and views.
 
 1. Identify and verify access to the source data
 2. Create the Raw dataset
@@ -322,11 +323,18 @@ Prerequisites before executing the workflow:
 4. Verify that the Raw table successfully loaded the intended source records
 5. Create the Raw snapshot to preserve the initial input population for reproducibility
 6. Profile Raw data, deduplicate trip observations, assign trip keys, and generate data-quality flags
-7. Verify the Curated trip table.
-8. Create the three dimension tables (in any order)
-9. Create the fact view
-10. Verify grain, relationships, and temporal aggregation through acceptance checks
-11. Implement audience-facing measures and reporting objects (P3)
+7. Create the Curated dataset
+8. Create the Curated trip table
+9. Verify the Curated data
+10. Create the three dimension tables (in any order) in Curated
+11. Create the fact view in Curated
+12. Verify Curated grain, relationships, and temporal aggregation through acceptance checks
+13. Create the Serving dataset
+14. Create the Serving table
+15. Create the Serving views (in any order)
+16. Check one number and trace it
+17. Change one number and trace it (rerun pipeline with changed input)
+18. Connect data to desired end product for presentation (optional)
 
 ## b. Links to each step
 
@@ -335,12 +343,19 @@ Prerequisites before executing the workflow:
 3. [sql/02_ingest.sql](../sql/02_ingest.sql) (Step 2)
 4. [sql/02_ingest.sql](../sql/02_ingest.sql) (Step 3)
 5. [sql/02_ingest.sql](../sql/02_ingest.sql) (Step 4)
-6. [sql/03_curate.sql](../sql/03_curate.sql) (Steps 1 and 2)
+6. [sql/03_curate.sql](../sql/03_curate.sql) (Step 1)
 7. [sql/03_curate.sql](../sql/03_curate.sql) (Step 2a)
-8. [sql/03_curate.sql](../sql/03_curate.sql) (Step 3)
-9. [sql/03_curate.sql](../sql/03_curate.sql) (Step 4)
-10. [sql/04_acceptance.sql](../sql/04_acceptance.sql) (Full SQL)
-11. [sql/05_serving.sql](../sql/05_serving.sql) (Full SQL)
+8. [sql/03_curate.sql](../sql/03_curate.sql) (Step 2b)
+9. [sql/03_curate.sql](../sql/03_curate.sql) (Step 2c)
+10. [sql/03_curate.sql](../sql/03_curate.sql) (Step 3)
+11. [sql/03_curate.sql](../sql/03_curate.sql) (Step 4)
+12. [sql/04_acceptance.sql](../sql/04_acceptance.sql) (Full SQL)
+13. [sql/05_serving.sql](../sql/05_serving.sql) (Step 1)
+14. [sql/05_serving.sql](../sql/05_serving.sql) (Step 2)
+15. [sql/05_serving.sql](../sql/05_serving.sql) (Step 3)
+16. [sql/05_serving.sql](../sql/05_serving.sql) (Step 4)
+17. [sql/05_serving.sql](../sql/05_serving.sql) (Step 5)
+18. Power BI dashboard access link (TBD)
 
 ## c. Dependencies, object replacement, evidence preservation
 

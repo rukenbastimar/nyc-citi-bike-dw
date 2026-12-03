@@ -9,6 +9,10 @@ Creates Date, Time, and Membership dimension tables and the trip fact view to su
 -- Replace 'seis-732-508001' with your project ID. 
 -- Run after ingestion.
 
+
+
+
+
 -- Step 1: Profiling
 
 /* Trip deduplication */
@@ -160,9 +164,17 @@ I will retain these records in Curated and flag those with a duration
 difference greater than 60 seconds for further review. Records where 
 stoptime precedes starttime will also be flagged. */
 
--- STEP 2: Create curated table
+
+
+
+
+-- STEP 2a: Create curated dataset
 
 CREATE SCHEMA IF NOT EXISTS `seis-732-508001.curated`;
+
+
+
+-- STEP 2b: Create curated table
 
 CREATE OR REPLACE TABLE `seis-732-508001.curated.curated_citibike_trips`
 AS
@@ -231,7 +243,9 @@ SELECT
   tripduration > 86400 AS long_duration_review_flag
 FROM validated;
 
--- STEP 2a: Verify the curated data
+
+
+-- STEP 2c: Verify the curated data
 
 SELECT
   COUNT(*) AS total_curated_rows,
@@ -254,6 +268,10 @@ long_duration_trips: 11513
 total_flagged_trips: 12005
 
 */
+
+
+
+
 
 -- STEP 3: Create dimensional tables
 
@@ -339,6 +357,10 @@ UNION ALL
 SELECT
   2 AS membership_key,
   'Subscriber' AS membership_type;
+
+
+
+
 
 -- STEP 4: Create fact view
 
