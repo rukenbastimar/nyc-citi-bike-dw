@@ -526,17 +526,98 @@ action is necessary at this time.
 
 For this step, I will change one trip's starttime to fall on a different season (same year), and want to confirm that the serving_seasonal_ridership view in Serving will have one less count for season A and one more count for season B after the re-run with changed input.
 
-## 1. Create a snapshot of the Serving output
+## a. Create a snapshot of the Serving output
 
-First, I need a baseline to compare the changed input re-run output against, so I will create a snapshot of the Serving table.
+To test how a change in the input data affects the downstream layers, I created a snapshot of the original Serving table and a writable clone of the Raw table.
 
+## b. Select a random Raw record to change and update a value
 
+I randomly selected a record from the Raw test table and updated its `starttime` from `2017-09-05T11:11:51` to `2017-01-05T11:11:51`. BigQuery confirmed that exactly one row was modified.
 
+## c. Rerun pipeline (curated + serving) with changed input
 
-## 2. Select a random Raw record to change
+I then reran Steps 2–4 of `03_curate.sql` and Steps 1, 2, and 3b of `05_serving.sql`, using the Raw test table as input and keeping all transformation logic unchanged.
 
+### i. Expected results
 
+- **Curated:** The starttime should be updated, the calculated duration should increase, and the `duration_review_flag` should become true. The record should still be retained.
+- **Serving:** The total trip count for Winter 2017 should increase by 1, while the total trip count for Fall 2017 should decrease by 1. The overall trip count should remain unchanged.
 
+### ii. Actual results
+
+#### Curated
+
+The modified record was successfully retained in Curated with the following values:
+
+| Field | Modified value |
+|---|---|
+| `trip_key` | 41312640 |
+| `starttime` | 2017-01-05T11:11:51 |
+| `tripduration` | 796 |
+| `calculated_duration_seconds` | 20995997.0 |
+| `duration_difference_seconds` | -20995201.0 |
+| `duration_review_flag` | true |
+| `chronology_review_flag` | false |
+| `long_duration_review_flag` | false |
+
+As expected, changing the starttime introduced a significant discrepancy between the calculated and reported trip durations. The `duration_review_flag` was triggered, while the other flags remained false.
+
+#### Serving
+
+The modified Serving output was compared against the original snapshot.
+
+| Year | Season | Before update | After update | Difference |
+|---|---|---:|---:|---:|
+| 2017 | Winter | 889,967 | 889,968 | +1 |
+| 2017 | Spring | 2,838,672 | 2,838,672 | 0 |
+| 2017 | Summer | 5,283,691 | 5,283,691 | 0 |
+| 2017 | Fall | 5,106,339 | 5,106,338 | -1 |
+
+The actual results matched the expected results. One trip was reassigned from Fall to Winter and the total trip count for 2017 remained unchanged.
+
+## d. Restore the original value in test
+
+I used an UPDATE statement to restore the original starttime in the Raw test table and reran the same downstream steps. BigQuery confirmed that exactly one row was modified.
+
+### i. Curated verification
+
+I compared the modified and restored Curated values:
+
+| Field | Modified | Restored |
+|---|---|---|
+| `trip_key` | 41312640 | 41313729 |
+| `starttime` | 2017-01-05T11:11:51 | 2017-09-05T11:11:51 |
+| `tripduration` | 796 | 796 |
+| `calculated_duration_seconds` | 20995997.0 | 797.0 |
+| `duration_difference_seconds` | -20995201.0 | -1.0 |
+| `duration_review_flag` | true | false |
+| `chronology_review_flag` | false | false |
+| `long_duration_review_flag` | false | false |
+
+The results confirm that the original starttime was restored and that the duration validation fields were recalculated as expected.
+
+### ii. Serving verification
+
+I compared the restored Serving table against the original snapshot to verify that the rows and values matched.
+
+| Verification | Expected | Actual |
+|---|---|---|
+| Row counts match | Yes | Yes |
+| Rows only in original | 0 | 0 |
+| Rows only in restored | 0 | 0 |
+| Test status | PASS | PASS |
+
+The actual results matched the expected results, confirming that restoring the original input and rerunning the downstream pipeline successfully restored the original Serving output.
+
+## e. Limitation
+
+Since `trip_key` is generated based on the order of bikeid and starttime, modifying either field can affect the trip keys assigned to multiple records. Although this poses no practical risk within the scope of this project, future implementations could improve key stability by using persistent surrogate keys.
+
+## f. Reproducibility notes
+
+I documented the SQL queries, execution instructions, and detailed results in Step 5 of `05_serving.sql`.
+
+11. [sql/05_serving.sql](../sql/05_serving.sql) (Step 5)
 
 # 8. AI use
 

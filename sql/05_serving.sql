@@ -719,10 +719,62 @@ duration_review_flag:	false
 chronology_review_flag:	false
 long_duration_review_flag:	false
 
-As expected, the trip_key is different from the original value, 
+As expected, the 'new' trip_key is different from the modified value, 
 indicating that the change in starttime has affected the record's position
 in the dataset.
 
 More relevantly, the restored data shows that the duration_review_flag is now false, 
 indicating that the calculated duration is consistent with the reported trip duration.
 The starttime has also been restored to its original value.
+*/
+
+
+-- 5j: Compare restored Serving to original Serving output
+-- Verify that all rows and values have been restored.
+
+WITH
+  original_only AS (
+    SELECT *
+    FROM `seis-732-508001.serving.serving_ridership_baseline`
+    EXCEPT DISTINCT
+    SELECT *
+    FROM `seis-732-508001.serving.serving_ridership`
+  ),
+  restored_only AS (
+    SELECT *
+    FROM `seis-732-508001.serving.serving_ridership`
+    EXCEPT DISTINCT
+    SELECT *
+    FROM `seis-732-508001.serving.serving_ridership_baseline`
+  )
+SELECT
+  (SELECT COUNT(*) FROM `seis-732-508001.serving.serving_ridership_baseline`)
+    AS original_row_count,
+  (SELECT COUNT(*) FROM `seis-732-508001.serving.serving_ridership`)
+    AS restored_row_count,
+  (SELECT COUNT(*) FROM original_only)
+    AS original_only_rows,
+  (SELECT COUNT(*) FROM restored_only)
+    AS restored_only_rows;
+
+/* results:
+original_row_count:	75101
+restored_row_count:	75101
+original_only_rows:	0
+restored_only_rows:	0
+
+The original and restored Serving tables have the same row count
+and no differences were identified in either direction.
+
+Given the unique grain of the Serving table, the results confirm
+that restoring the original input and rerunning the downstream
+pipeline restored the original Serving output.
+
+
+
+-- 5k: Final housekeeping
+
+-- After testing is complete, ensure that 03_curate.sql references
+-- the original Raw table rather than the Raw test table.
+-- The table reference change is temporary and is only needed
+-- for the changed-input rerun test.
