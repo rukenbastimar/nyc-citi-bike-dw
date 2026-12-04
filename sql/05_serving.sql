@@ -178,6 +178,10 @@ WITH
       year,
       month,
       is_weekend,
+      CASE
+        WHEN is_weekend = TRUE THEN 'Weekend'
+        WHEN is_weekend = FALSE THEN 'Weekday'
+      END AS day_type,
       COUNT(DISTINCT full_date) AS observed_days
     FROM
       `seis-732-508001.serving.serving_ridership`
