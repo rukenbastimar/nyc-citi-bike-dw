@@ -307,7 +307,7 @@ Additionally, I used an absolute difference due to the risk of positive and nega
 
 # 4. Make the run reproducible and record the next step
 
-The warehouse is implemented in my BigQuery project `seis-732-508001`. The current P2 implementation follows a full-replacement loading strategy with processing performed in dependency order from Raw ingestion through Curated dimensional modeling and acceptance checks.
+The warehouse is implemented in my BigQuery project `seis-732-508001`. The current P2 implementation follows a full-replacement loading strategy with processing performed in dependency order from Raw ingestion through Curated dimensional modeling, acceptance checks, and Serving layer aggregation.
 
 ## a. Execution order
 
@@ -316,6 +316,7 @@ The warehouse is implemented in my BigQuery project `seis-732-508001`. The curre
 - Access to the project repository containing the SQL scripts, documentation, and execution instructions.
 - Access to the Public Citi Bike source table `bigquery-public-data.new_york_citibike.citibike_trips`.
 - Access to an independent Google Cloud project with BigQuery enabled and sufficient permissions to execute queries and create, modify, and replace datasets, tables, and views.
+- Access to Microsoft Power BI Desktop (optional, required only to reproduce or interact with the Power BI report).
 
 ### Execution environment
 
@@ -323,11 +324,19 @@ The warehouse implementation is designed to be independently reproducible using 
 
 Before executing the workflow, users must replace references to `seis-732-508001` in the SQL scripts with their own BigQuery project ID. References to the public source dataset should remain unchanged.
 
+The reporting layer can also be independently reproduced using the Power BI template (.pbit) provided in the repository. All BigQuery connections in the report are parameterized through BigQueryProjectID, which allows users to connect the report to their own replicated warehouse without modifying the Power Query code.
+
 ### Reproducibility considerations
 
 Independent reproduction of the warehouse is possible as long as the public source dataset remains accessible and compatible with the documented schema and transformation logic.
 
 Because the source dataset is externally maintained, future executions may produce different numerical results if the underlying source data changes.
+
+The replicated Serving layer must retain the dataset names, table and view names, column names, and compatible data types defined in the repository to ensure compatibility with the Power BI template.
+
+While dynamic report elements reflect the newly loaded data after a refresh, static narrative elements, annotations, and highlighted insights may require manual revision to remain consistent with the underlying data.
+
+The Power BI template was successfully tested against the original BigQuery warehouse. Deployment against an independent BigQuery project has not been validated.
 
 Read-only access to the original BigQuery project is optional and may be useful for inspecting the existing implementation or comparing results against the original warehouse.
 
