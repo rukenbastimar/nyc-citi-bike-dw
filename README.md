@@ -1,4 +1,4 @@
-# NYC Citi Bike: Historical Ridership and Station Demand Analysis
+# NYC Citi Bike: Historical Ridership Analysis
 
 ## Project Overview
 
