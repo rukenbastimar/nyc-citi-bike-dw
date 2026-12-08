@@ -10,6 +10,34 @@ The primary audience is the Citi Bike operations planning team. The warehouse su
 
 The project also demonstrates data quality monitoring, cross-layer reconciliation, reproducibility, and the controlled propagation of input changes through the warehouse.
 
+## Analytical Product
+
+The final analytical product is a two-page interactive Power BI report designed to support Citi Bike's operations planning team in understanding historical ridership patterns and rider behavior.
+
+The report explores:
+
+- Historical ridership trends and seasonal demand
+- Hourly and weekday versus weekend riding patterns
+- Membership distribution and usage patterns
+- Trip duration by membership type and time of day
+
+### Access the Report
+
+| Report | Description |
+|---|---|
+| [Interactive Power BI Report (.pbix)](product/NYC_Citi_Bike_Report.pbix) | Full interactive report with slicers, filters, and dynamic visualizations. Requires Microsoft Power BI Desktop. |
+| [Static Report (.pdf)](product/NYC_Citi_Bike_Report_Static.pdf) | Static version of the report for viewing without Power BI Desktop. |
+
+### Instructions for End Users
+
+To explore the interactive report:
+
+1. Download the `.pbix` file.
+2. Open the file in Microsoft Power BI Desktop.
+3. Use the available slicers and visual interactions to explore the data.
+
+The report uses Import mode and contains a stored copy of the aggregated Serving data. Access to Google BigQuery or the original data warehouse is not required.
+
 ## P3 files
 
 - [Serving SQL](sql/05_serving.sql) - Serving build, check one number, pipeline rerun with same and changed input
