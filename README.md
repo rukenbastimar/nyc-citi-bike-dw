@@ -12,7 +12,7 @@ The project also demonstrates data quality monitoring, cross-layer reconciliatio
 
 ## Analytical Product
 
-The final analytical product is a two-page interactive Power BI report designed to support Citi Bike's operations planning team in understanding historical ridership patterns and rider behavior.
+The final analytical product is a two-page interactive Power BI report designed to communicate historical ridership patterns and rider behavior to Citi Bike's operations planning team through data visualization and storytelling.
 
 The report explores:
 
