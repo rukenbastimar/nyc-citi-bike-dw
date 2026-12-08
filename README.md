@@ -51,6 +51,12 @@ All existing visualizations, measures, relationships, and transformations are re
 
 Since the report uses Import mode, subsequent changes to the underlying warehouse can be reflected in the report by refreshing the data in Power BI Desktop.
 
+### Design Considerations
+
+The report combines interactive data visualizations with narrative elements to communicate key findings from the historical Citi Bike data. As such, it is designed to serve as an interactive infographic rather than a continuously updated operational monitoring dashboard.
+
+While the underlying data, measures, and dynamic visualizations can be refreshed, certain narrative elements, annotations, and highlighted insights are static and reflect findings from the original analysis. Users reproducing the report with updated or modified data should review and revise these elements as necessary to ensure they remain consistent with the underlying data.
+
 ## P3 files
 
 - [Serving SQL](sql/05_serving.sql) - Serving build, check one number, pipeline rerun with same and changed input
