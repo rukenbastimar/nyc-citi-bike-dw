@@ -307,7 +307,7 @@ Additionally, I used an absolute difference due to the risk of positive and nega
 
 # 4. Make the run reproducible and record the next step
 
-The warehouse is implemented in my BigQuery project `seis-732-508001`. The current P2 implementation follows a full-replacement loading strategy with processing performed in dependency order from Raw ingestion through Curated dimensional modeling, acceptance checks, and Serving layer aggregation.
+The warehouse is implemented in my BigQuery project `seis-732-508001`. The current implementation follows a full-replacement loading strategy with processing performed in dependency order from Raw ingestion through Curated dimensional modeling, acceptance checks, and Serving layer aggregation.
 
 ## a. Execution order
 
