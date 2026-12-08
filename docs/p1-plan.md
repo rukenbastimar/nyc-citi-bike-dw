@@ -54,7 +54,9 @@ One additional finding: I wanted to check whether I could label the business pro
 # 2. Define the model and predict a history consequence
 
 **Business process**: Recording completed Citi Bike trips
+
 **Fact-table type**: Transaction fact table
+
 **Grain**: One row represents one recorded Citi Bike trip event
 
 A transaction fact table is appropriate because each source record represents an individual recorded trip rather than a periodic summary of activity. This grain supports analysis of historical trip volume, duration, station demand, and membership patterns.
@@ -91,6 +93,9 @@ The Date dimension would be shared across the model, with the trip start date us
 Reporting consequence: Station history would not affect my primary question, since trip volume by year, month, season, day of week, and hour is calculated using trip start dates and times. However, it would affect station-level reporting by preserving the historical names and locations associated with trips rather than applying the latest station information to all historical records. Similarly, I might need to apply similar modeling to longitude and latitude, if they also change over time for station IDs.
 
 **Planned P3 test**: I could simulate a station name change for one station ID and create two Type 2 dimension records with different warehouse keys and effective date ranges. Using a small sample of trips before and after the change, I would verify that each trip is associated with the appropriate station version.
+
+
+**P4 note**: I ended up narrowing down the scope of the project and exclude station demand from the analytical product.
 
 # 3. Plan the build and its checks
 
