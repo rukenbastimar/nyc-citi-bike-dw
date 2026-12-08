@@ -311,11 +311,25 @@ The warehouse is implemented in my BigQuery project `seis-732-508001`. The curre
 
 ## a. Execution order
 
-Prerequisites before executing the workflow:
+### Prerequisites before executing the workflow
+
 - Access to the project repository containing the SQL scripts, documentation, and execution instructions.
 - Access to the Public Citi Bike source table `bigquery-public-data.new_york_citibike.citibike_trips`.
-- Read-only access to the relevant datasets in the original BigQuery project `seis-732-508001` to inspect, query, and validate the existing warehouse implementation.
-- Access to an independent BigQuery project with permissions to execute queries and create, modify, and replace datasets, tables, and views.
+- Access to an independent Google Cloud project with BigQuery enabled and sufficient permissions to execute queries and create, modify, and replace datasets, tables, and views.
+
+### Execution environment
+
+The warehouse implementation is designed to be independently reproducible using the SQL scripts provided in this repository. Access to the original BigQuery project (`seis-732-508001`) is not required.
+
+Before executing the workflow, users must replace references to `seis-732-508001` in the SQL scripts with their own BigQuery project ID. References to the public source dataset should remain unchanged.
+
+### Reproducibility considerations
+
+Independent reproduction of the warehouse is possible as long as the public source dataset remains accessible and compatible with the documented schema and transformation logic.
+
+Because the source dataset is externally maintained, future executions may produce different numerical results if the underlying source data changes.
+
+Read-only access to the original BigQuery project is optional and may be useful for inspecting the existing implementation or comparing results against the original warehouse.
 
 1. Identify and verify access to the source data
 2. Create the Raw dataset
