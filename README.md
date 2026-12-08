@@ -25,18 +25,31 @@ The report explores:
 
 | Report | Description |
 |---|---|
-| [Interactive Power BI Report (.pbix)](product/NYC_Citi_Bike_Report.pbix) | Full interactive report with slicers, filters, and dynamic visualizations. Requires Microsoft Power BI Desktop. |
+| [Interactive Power BI Report (.pbix)](product/NYC_Citi_Bike_Report.pbix) | Full interactive report with preloaded data, slicers, filters, and dynamic visualizations. Requires Microsoft Power BI Desktop. |
+| [Power BI Report Template (.pbit)](product/NYC_Citi_Bike_Report_Template.pbit) | Reusable report template with parameterized BigQuery connections to support independent reproduction of the reporting layer. Requires Microsoft Power BI Desktop and a replicated BigQuery warehouse. |
 | [Static Report (.pdf)](product/NYC_Citi_Bike_Report_Static.pdf) | Static version of the report for viewing without Power BI Desktop. |
 
 ### Instructions for End Users
 
-To explore the interactive report:
+**To explore the interactive report:**
 
 1. Download the `.pbix` file.
 2. Open the file in Microsoft Power BI Desktop.
 3. Use the available slicers and visual interactions to explore the data.
 
 The report uses Import mode and contains a stored copy of the aggregated Serving data. Access to Google BigQuery or the original data warehouse is not required.
+
+**To reproduce the report independently:**
+
+1. Replicate the data warehouse in your own Google BigQuery project using the SQL scripts and execution instructions provided in this repository.
+2. Download and open the .pbit file in Microsoft Power BI Desktop.
+3. Enter your BigQuery project ID when prompted for the BigQueryProjectID parameter.
+4. Authenticate with your Google account, if prompted.
+5. Load the data to populate the report with results from your replicated Serving layer.
+
+All existing visualizations, measures, relationships, and transformations are retained in the template. Access to the original BigQuery project is not required.
+
+Since the report uses Import mode, subsequent changes to the underlying warehouse can be reflected in the report by refreshing the data in Power BI Desktop.
 
 ## P3 files
 
