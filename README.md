@@ -29,6 +29,15 @@ The report explores:
 | [Power BI Report Template (.pbit)](product/NYC_Citi_Bike_Report_Template.pbit) | Reusable report template with parameterized BigQuery connections to support independent reproduction of the reporting layer. Requires Microsoft Power BI Desktop and a replicated BigQuery warehouse. |
 | [Static Report (.pdf)](product/NYC_Citi_Bike_Report_Static.pdf) | Static version of the report for viewing without Power BI Desktop. |
 
+### Video Walkthrough
+
+[Watch the Project Walkthrough (.mp4)](./product/Walkthrough_Video.mp4)
+
+The video provides an overview of the business context, analytical 
+questions, and interactive Power BI report, followed by a walkthrough 
+of the warehouse architecture, key design decisions, data quality 
+checks, validation, and reproducibility.
+
 ### Instructions for End Users
 
 **To explore the interactive report:**
